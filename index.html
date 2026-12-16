@@ -675,9 +675,23 @@
         justify-content: center;
         padding: 22px;
       }
-      .art .row {display:none}
-      .art .globe {width: 68%; top: -25%; right: -17%}
-      .art:after,.hero:after {background:linear-gradient(90deg,#101d25 0%,#101d25cc 44%,transparent 80%)}
+      .art .row {
+        display: none;
+      }
+      .art .globe {
+        width: 68%;
+        top: -25%;
+        right: -17%;
+      }
+      .art:after,
+      .hero:after {
+        background: linear-gradient(
+          90deg,
+          #101d25 0%,
+          #101d25cc 44%,
+          transparent 80%
+        );
+      }
       #login {
         padding: 16px;
       }
@@ -695,7 +709,7 @@
         font-size: 18px;
       }
       nav button span,
-      .heading a span {
+      .heading button span {
         display: none;
       }
       .heading {
@@ -704,7 +718,7 @@
       .heading p {
         font-size: 12px;
       }
-      .heading a {
+      .heading button {
         padding: 11px;
       }
       .hero {
@@ -865,7 +879,6 @@
           <div class="row"><i data-icon="lock"></i>OpenVPN administration</div>
         </div>
         <form id="auth">
-
           <h1>Sign in</h1>
           <p>Manage your VanessaVPN gateway.</p>
           <label
@@ -910,12 +923,9 @@
             <h1>Overview</h1>
             <p>Gateway activity and user access</p>
           </div>
-          <a
-            href="vpn.ovpn"
-            download="VanessaVPN.ovpn"
-            aria-label="Download profile"
-            ><i data-icon="download"></i><span>Download profile</span></a
-          >
+          <button onclick="downloadProfile()" aria-label="Download profile">
+            <i data-icon="download"></i><span>Download profile</span>
+          </button>
         </div>
         <p class="bad" id="warn" role="alert"></p>
         <div class="grid">
@@ -1433,7 +1443,13 @@
           r = state.users.find((r) => r.username === name);
         menu(
           name,
-          option("edit", "Edit user", "Password, quota and expiry", "edit") +
+          option(
+            "download",
+            "Download profile",
+            "Includes a private key for this account",
+            "profile",
+          ) +
+            option("edit", "Edit user", "Password, quota and expiry", "edit") +
             (r.active
               ? option("exit", "Disconnect", "End the current session", "kick")
               : "") +
@@ -1445,6 +1461,7 @@
               "delete",
             ),
           (op) => {
+            if (op === "profile") return downloadProfile(name);
             if (op === "edit") return edit(r);
             const labels = {
               reset: "Reset usage",
@@ -1487,6 +1504,53 @@
             await refresh();
           } catch (err) {
             $("err").textContent = err.message;
+          }
+        };
+      }
+      function downloadProfile(name) {
+        if (!state.users.length)
+          return msg("Add a user before downloading a profile.");
+        openDialog(
+          "Download profile",
+          `
+          <label>User<select name="name">${state.users.map((r) => "<option " + (r.username === name ? "selected" : "") + ">" + esc(r.username) + "</option>").join("")}</select></label>
+          <p>VanessaVPN.ovpn includes a personal certificate and private key. Share it only with the selected user. Their username and password are still required.</p>
+          <p class="bad" id="err" role="alert"></p>
+          <div class="actions row"><button class="primary">Download .ovpn</button></div>`,
+        );
+        $("form").onsubmit = async (e) => {
+          e.preventDefault();
+          const btn = e.submitter;
+          btn.disabled = true;
+          btn.innerHTML = '<i class="spin"></i> Issuing certificate…';
+          try {
+            const res = await fetch("profile", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(Object.fromEntries(new FormData(e.target))),
+              signal: AbortSignal.timeout(30000),
+            });
+            if (res.status === 401) return location.reload();
+            if (
+              !res.ok ||
+              res.headers.get("Content-Type") !==
+                "application/x-openvpn-profile"
+            )
+              throw Error();
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(await res.blob());
+            link.download = "VanessaVPN.ovpn";
+            document.body.append(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+            $("modal").close();
+          } catch {
+            $("err").textContent =
+              "Unable to issue a profile. Refresh and retry.";
+          } finally {
+            btn.disabled = false;
+            btn.textContent = "Download .ovpn";
           }
         };
       }

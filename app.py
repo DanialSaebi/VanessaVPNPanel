@@ -30,6 +30,9 @@ for column in ('duration_days','activated_ts'):
     if column not in columns:
         sql(f'alter table users add column {column} integer not null default 0')
 
+if 'cert_id' not in columns:
+    sql('alter table users add column cert_id text')
+
 def panel_path():
     file=Path('panel_path')
     return file.read_text().strip() if file.exists() else ''
@@ -93,6 +96,43 @@ def enforce():
 sessions={}
 attempts={}
 lock=threading.Lock()
+def profile(name):
+    import tempfile
+    check(re.fullmatch('[A-Za-z0-9_-]{1,32}',name))
+    sql('update users set cert_id=? where username=? and cert_id is null',secrets.token_hex(16),name)
+    rows=sql('select cert_id from users where username=?',name)
+    check(rows)
+    identity=rows[0]['cert_id']
+    check(re.fullmatch('[0-9a-f]{32}',identity))
+    with tempfile.TemporaryDirectory() as tmp:
+        key=Path(tmp)/'client.key'
+        ext=Path(tmp)/'extensions'
+        ext.write_text('basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=clientAuth\n')
+        csr=subprocess.check_output(['openssl','req','-new','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1',
+            '-noenc','-keyout',str(key),'-subj','/CN='+identity],stderr=subprocess.PIPE,timeout=10)
+        cert=subprocess.check_output(['openssl','x509','-req','-sha256','-CA','pki/ca.crt','-CAkey','pki/ca.key',
+            '-set_serial',str(secrets.randbits(159) or 1),'-days','825','-extfile',str(ext)],input=csr,stderr=subprocess.PIPE,timeout=10)
+        return f"""client
+dev tun
+proto tcp-client
+remote {domain} 8443
+resolv-retry infinite
+persist-key
+persist-tun
+auth-user-pass
+remote-cert-tls server
+tls-version-min 1.2
+<ca>
+{Path('pki/ca.crt').read_text().strip()}
+</ca>
+<cert>
+{cert.decode().strip()}
+</cert>
+<key>
+{key.read_text().strip()}
+</key>
+"""
+
 def change(d):
     op=d['op']
     if op=='path':
@@ -149,6 +189,8 @@ class Handler(BaseHTTPRequestHandler):
     def send(self,data={},code=200,cookie=None,mime='application/json'):
         self.send_response(code)
         self.send_header('Content-Type',mime)
+        if mime=='application/x-openvpn-profile':
+            self.send_header('Content-Disposition','attachment; filename="VanessaVPN.ovpn"')
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Frame-Options','DENY')
         self.send_header('X-Content-Type-Options','nosniff')
@@ -177,20 +219,6 @@ class Handler(BaseHTTPRequestHandler):
         if not self.route():return
         if self.path=='/':return self.send(Path('/index.html').read_text(),mime='text/html; charset=utf-8')
         if sessions.get(self.token(),0)<time.time():return self.send({},401)
-        if self.path=='/vpn.ovpn':
-            return self.send(f"""client
-dev tun
-proto tcp-client
-remote {domain} 8443
-resolv-retry infinite
-persist-key
-persist-tun
-auth-user-pass
-remote-cert-tls server
-tls-version-min 1.2
-<ca>
-{Path('pki/ca.crt').read_text()}</ca>
-""",mime='application/octet-stream')
         if self.path!='/state':return self.send({},404)
         online=live()
         users=sql('select username,vol_limit,vol_used,expire_ts,duration_days,activated_ts,last_connect,last_ip from users order by username')
@@ -227,6 +255,8 @@ tls-version-min 1.2
                     sessions[token]=now+28800
                     return self.send(cookie=token)
                 if sessions.get(self.token(),0)<now:return self.send({},401)
+                if self.path=='/profile':
+                    return self.send(profile(d['name']),mime='application/x-openvpn-profile')
                 if self.path=='/logout':
                     sessions.pop(self.token(),None)
                     return self.send(cookie='')

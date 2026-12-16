@@ -19,7 +19,7 @@ services:
   panel:
     <<: *default
     container_name: openvpn-gateway-panel
-    image: openvpn-gateway/panel:1.1.0
+    image: openvpn-gateway/panel:1.2.0
     build: {context: ., dockerfile: Panel}
     environment:
       TZ: Asia/Tehran
@@ -29,7 +29,7 @@ services:
   openvpn:
     <<: *default
     container_name: openvpn-gateway-vpn
-    image: openvpn-gateway/vpn:1.1.0
+    image: openvpn-gateway/vpn:1.2.0
     build: .
     environment:
       TZ: "IRST-3:30"
