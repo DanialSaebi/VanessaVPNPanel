@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+umask 077
+file="$PWD/../openvpn-$(date +%Y%m%d-%H%M%S).zip"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+docker image save -o "$tmp/images.tar" $(docker compose config --images)
+docker run --rm --network none -v "$PWD:/src:ro" -v "$tmp:/out" "$(docker compose config --images panel)" python /src/archive.py
+mv "$tmp/transfer.zip" "$file"
+chmod 600 "$file"
+echo "$file"

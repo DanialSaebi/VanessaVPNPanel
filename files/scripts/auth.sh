@@ -1,0 +1,11 @@
+#!/bin/bash
+# auth-user-pass-verify (via-file): $1 = file with "username\npassword"
+U=$(sed -n '1p' "$1" | tr -d '\r\n')
+P=$(sed -n '2p' "$1" | tr -d '\r\n')
+echo "$U" | grep -qE '^[a-zA-Z0-9_-]{1,32}$' || exit 1
+stored=$(sqlite3 -cmd '.timeout 3000' /data/users.db "SELECT pass FROM users WHERE username='$U'") || exit 1
+case "$stored" in
+ '$6$'*) hash=$(printf '%s\n' "$P" | openssl passwd -6 -stdin -salt "$(echo "$stored"|cut -d'$' -f3)") ;;
+ *) hash=$(printf '%s' "$P" | sha256sum | cut -d' ' -f1) ;;
+esac
+[[ -n "$stored" && "$stored" = "$hash" ]]

@@ -1,0 +1,40 @@
+name: openvpn-chain
+x-default: &default
+  restart: unless-stopped
+  logging:
+    driver: local
+    options:
+      max-size: "5m"
+      max-file: "2"
+      compress: "true"
+services:
+  edge:
+    <<: *default
+    container_name: openvpn-gateway-edge
+    image: caddy:2.11.9-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN}
+    ports: ["80:80","9443:9443"]
+    volumes: ["./tls:/data","./Caddyfile:/etc/caddy/Caddyfile:ro"]
+  panel:
+    <<: *default
+    container_name: openvpn-gateway-panel
+    image: openvpn-gateway/panel:1.1.0
+    build: {context: ., dockerfile: Panel}
+    environment:
+      TZ: Asia/Tehran
+      DOMAIN: ${DOMAIN}
+    volumes: ["./data:/data","./app.py:/app.py:ro","./index.html:/index.html:ro","./xray:/xray:ro"]
+    command: python -u /app.py
+  openvpn:
+    <<: *default
+    container_name: openvpn-gateway-vpn
+    image: openvpn-gateway/vpn:1.1.0
+    build: .
+    environment:
+      TZ: "IRST-3:30"
+    cap_add: [NET_ADMIN]
+    devices: ["/dev/net/tun:/dev/net/tun"]
+    ports: ["8443:8443/tcp"]
+    volumes: ["./data:/data"]
+    stop_grace_period: 15s

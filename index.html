@@ -1,0 +1,156 @@
+<!doctype html><html dir="rtl" lang="fa"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مدیریت OpenVPN</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eaf1fa;background:radial-gradient(ellipse at 70% 0,#152637,transparent 58%),#090e16;min-height:100vh;font:14px/1.9 Tahoma,Arial,sans-serif}
+main{width:min(1120px,93%);margin:auto;padding:30px 0}header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #293546;padding-bottom:24px;margin-bottom:32px}.grow{flex:1}
+b,button,input,strong{font:inherit;font-weight:bold}b{font-size:19px}small,label,p{color:#9eaec3}small{display:block;font-size:12px}strong{font:600 29px Arial;display:block;margin:10px 0;direction:ltr;text-align:right}
+section,form{background:#121c29;border:1px solid #263548;border-radius:20px;padding:24px}form{width:min(420px,94vw);margin:auto}dialog{border:none;background:none;padding:0;color:inherit}dialog::backdrop{background:#030913bd;backdrop-filter:blur(6px)}
+button,a{cursor:pointer;background:#223147;color:#dae6fa;border:none;padding:9px 16px;border-radius:11px;text-decoration:none;font-size:13px;font-weight:normal;white-space:nowrap}button:hover,a:hover{filter:brightness(1.25)}.primary{background:#5ce4c2;color:#072923;font-weight:bold}.bad{color:#ff9797}.ok{color:#60e5bc}
+input,textarea{width:100%;margin:6px 0 15px;padding:12px;border-radius:10px;background:#0c1420;border:1px solid #34465c;color:white;direction:ltr;outline-color:#62e8c9;font:15px Arial}textarea{height:105px}h2{font-size:19px;margin:0 0 15px}#login{padding-top:14vh}.logo{background:#65e8c6;color:#10243a;border-radius:14px;display:grid;place-items:center;width:44px;height:44px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:20px 0}.grid section:first-child{background:linear-gradient(125deg,#13383d,#122730);border-color:#225453}
+table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right}td,th{padding:16px 10px;border-bottom:1px solid #273444}th{font-size:12px;color:#95a9c1}td button{padding:5px 11px}progress{height:5px;accent-color:#58dec3;display:block;margin-top:6px}#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#e2eef9;color:#122030;padding:10px 24px;border-radius:12px;z-index:5}
+@media(max-width:700px){.grid{grid-template-columns:1fr 1fr;gap:9px}.grid section:last-child{grid-column:span 2}section{padding:15px}header{gap:7px}strong{font-size:23px}header .grow{min-width:65%}button,a{padding:8px 11px}}
+select{display:block;width:100%;margin:6px 0 12px;color:#eaf1fa;background:#0c1420;border:1px solid #34465c;border-radius:10px;padding:10px;font:inherit}
+fieldset{border:0;padding:0;margin:0;min-width:0}.picker{display:grid;grid-template-columns:1fr 1.6fr 1.2fr;gap:6px}input[type=time]{color-scheme:dark}dialog{max-height:92dvh}
+</style>
+<div id="login" hidden><form id="auth"><div class="row"><span class="logo"></span><b>ورود به مدیریت</b></div><p dir="ltr">OpenVPN</p><label>نام کاربری<input name="name" autocomplete="username" required></label><label>رمز عبور<input name="password" type="password" autocomplete="current-password" required></label><button class="primary" style="width:100%">ورود</button></form></div>
+<main hidden id="main"><header><span class="logo"></span><div class="grow"><b>OpenVPN</b><small id="domain"></small></div><button onclick="pathSettings()">مسیر پنل</button><button onclick="settings()">تنظیمات اتصال</button><button onclick="admin()">رمز مدیر</button><button onclick="logout()">خروج</button></header>
+<div id="warn" class="bad"></div><div class="row"><b class="grow">وضعیت شبکه</b><span id="status"></span></div>
+<div class="grid"><section><small>اتصال فعال</small><strong id="active"></strong><small id="total"></small></section><section><small>مصرف کل کاربران</small><strong id="usage"></strong><small>ارسال و دریافت</small></section><section><small>خروجی VLESS</small><strong id="target" style="font-size:18px;overflow-wrap:anywhere"></strong><small>TCP · TLS</small></section></div>
+<section><div class="row"><b class="grow">کاربران</b><a href="vpn.ovpn" download="VanessaVPN.ovpn">دانلود پروفایل</a><button class="primary" onclick="edit()">＋ کاربر جدید</button></div>
+<input id="search" dir="rtl" style="direction:rtl;margin-top:22px" placeholder="جستجوی نام کاربری" oninput="render()">
+<div style="overflow:auto"><table><thead><tr><th>نام کاربری</th><th>وضعیت</th><th>مصرف / سقف</th><th>انقضا</th><th>آخرین اتصال</th><th>مدیریت</th></tr></thead><tbody id="rows"></tbody></table></div></section></main>
+<dialog id="modal"><form id="form"></form></dialog><div hidden id="toast"></div>
+<script>
+const $=id=>document.getElementById(id)
+document.querySelectorAll('.logo').forEach(el=>el.innerHTML='<svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2L3 6v6q1 7 9 10 8-3 9-10V6Z"/><circle cx="12" cy="11" r="3"/><path d="M12 14v4"/></svg>')
+let state,timer,busy=false
+function msg(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3500)}
+async function post(path,data={}){
+ let res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+ if(!res.ok)throw Error(res.status==429?'پنج دقیقه دیگر تلاش کنید':res.status==401?'ورود نامعتبر یا نشست منقضی شده':'اطلاعات را بررسی کنید')
+}
+$('auth').onsubmit=async e=>{e.preventDefault();try{await post('login',Object.fromEntries(new FormData(e.target)));e.target.reset();refresh()}catch(err){msg(err.message)}}
+async function logout(){await post('logout');location.reload()}
+const bytes=n=>n>=2**30?(n/2**30).toFixed(2)+' GiB':(n/2**20).toFixed(1)+' MiB'
+const tehran='Asia/Tehran'
+const calendar=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{timeZone:tehran,year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})
+const parts=t=>Object.fromEntries(calendar.formatToParts(t).map(p=>[p.type,p.value]))
+const date=n=>n?new Date(n*1000).toLocaleString('fa-IR-u-ca-persian',{timeZone:tehran,dateStyle:'short',timeStyle:'short',hourCycle:'h23'}):'—'
+function expiryLabel(r){
+ if(!r.duration_days)return r.expire_ts?date(r.expire_ts):'نامحدود'
+ return r.activated_ts?date(r.expire_ts)+'<small>شروع '+date(r.activated_ts)+'</small>':r.duration_days+' روز<small>در انتظار اولین اتصال</small>'
+}
+const months='فروردین اردیبهشت خرداد تیر مرداد شهریور مهر آبان آذر دی بهمن اسفند'.split(' ')
+const dayMs=86400000
+function nowruz(y){
+ for(let d=18;d<=23;d++){
+  const t=Date.UTC(y+621,2,d,12),p=parts(t)
+  if(+p.year===y && +p.month===1 && +p.day===1)return t
+ }
+ throw Error('سال نامعتبر')
+}
+function options(start,end,value,labels){
+ return Array.from({length:end-start+1},(_,i)=>'<option value="'+(i+start)+'" '+(i+start===+value?'selected':'')+'>'+(labels?labels[i]:(i+start).toLocaleString('fa-IR',{useGrouping:false}))+'</option>').join('')
+}
+function updateDays(){
+ const y=+$('jy').value,m=+$('jm').value
+ const max=m<=6?31:m<12?30:(nowruz(y+1)-nowruz(y))/dayMs-336
+ $('jd').innerHTML=options(1,max,Math.min(max,+$('jd').value||1))
+}
+function fixedExpiry(){
+ const y=+$('jy').value,m=+$('jm').value,d=+$('jd').value
+ const offset=(m<=7?(m-1)*31:186+(m-7)*30)+d-1
+ const clock=$('jt').value
+ return new Date(nowruz(y)+offset*dayMs).toISOString().slice(0,10)+'T'+clock+(clock.length===5?':00':'')
+}
+function toggleMode(){
+ for(const id of ['days','fixed'])$('box-'+id).hidden=$('box-'+id).disabled=$('mode').value!==id
+}
+
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+async function refresh(){
+ if(busy||document.hidden)return
+ busy=true
+ try{
+ let res=await fetch('state')
+ if(res.status===401){$('modal').close();$('login').hidden=false;$('main').hidden=true;return}
+ state=await res.json();$('login').hidden=true;$('main').hidden=false
+ $('domain').textContent=state.domain
+ $('warn').textContent=state.initial?'رمز اولیه را از بخش «رمز مدیر» تغییر دهید.':''
+ $('status').className=state.up?'ok':'bad'
+ $('status').textContent=state.up?'● آنلاین · '+new Date(state.now*1000).toLocaleTimeString('fa-IR',{timeZone:tehran})+' تهران':'● وضعیت سرویس نامشخص'
+ $('active').textContent=state.up?state.users.filter(r=>r.active).length:'—'
+ $('total').textContent=state.users.length+' حساب'
+ $('usage').textContent=bytes(state.users.reduce((a,r)=>a+r.vol_used,0))
+ $('target').textContent=state.target
+ render()
+ }catch{$('status').textContent='ارتباط با پنل قطع شد'}finally{busy=false}
+}
+function render(){
+ $('rows').innerHTML=state.users.filter(r=>r.username.toLowerCase().includes($('search').value.toLowerCase())).map(r=>`
+ <tr><td dir="ltr">${esc(r.username)}</td><td>${r.blocked?'<span class="bad">محدود</span>':r.active?'<span class="ok">● آنلاین</span>':'آفلاین'}</td>
+ <td dir="ltr">${bytes(r.vol_used)} / ${r.vol_limit?bytes(r.vol_limit):'∞'}${r.vol_limit?'<progress value="'+r.vol_used+'" max="'+r.vol_limit+'"></progress>':''}</td>
+ <td>${expiryLabel(r)}</td><td>${date(r.last_connect)}<small>${esc(r.last_ip)}</small></td>
+ <td><button data-edit="${esc(r.username)}">ویرایش</button> ${r.active?'<button data-op="kick">قطع</button>':''} <button data-op="reset">صفر کردن مصرف</button> <button class="bad" data-op="delete">حذف</button></td></tr>`).join('')||'<tr><td colspan="6">کاربری پیدا نشد</td></tr>'
+}
+$('rows').onclick=async e=>{
+ let {edit:name,op}=e.target.dataset
+ if(name)return edit(state.users.find(r=>r.username==name))
+ if(!op)return
+ name=e.target.closest('tr').cells[0].textContent
+ if(confirm(e.target.textContent+' · '+name+'؟'))try{await post('change',{op,name});refresh()}catch(err){msg(err.message)}
+}
+function show(op,title,fields){
+ $('form').innerHTML='<h2>'+title+'</h2>'+fields+'<p class="bad" id="err"></p><button class="primary">ذخیره</button> <button type="button" onclick="$(\'modal\').close()">انصراف</button>'
+ $('form').onsubmit=async e=>{
+ e.preventDefault()
+ let d=Object.fromEntries(new FormData(e.target))
+ if(d.mode==='fixed')d.expiry=fixedExpiry()
+ try{await post('change',{op,...d});$('modal').close();if(op=='path')return location.replace(new URL('./',location.href).origin+normalized(d.path));if(op=='admin')return location.reload();msg('ذخیره شد');refresh()}catch(err){$('err').textContent=err.message}
+ }
+ $('modal').showModal()
+}
+function edit(r){
+ let t=parts((r?.expire_ts||state.now+30*86400)*1000)
+ show(r?'edit':'add',r?'ویرایش حساب':'کاربر جدید',`
+ نام کاربری<input required name="name" pattern="[a-zA-Z0-9_\\-]{1,32}" value="${esc(r?.username||'')}" ${r?'readonly':''}>
+ رمز عبور ${r?'(اختیاری)':''}<input type="password" name="password" minlength="10" maxlength="100" placeholder="حداقل ۱۰ نویسه انگلیسی بدون فاصله" autocomplete="new-password" ${r?'':'required'}>
+ سقف مصرف (GiB) · صفر برای نامحدود<input name="limit" type="number" step="any" min="0" value="${(r?.vol_limit||0)/2**30}">
+ <label>نوع انقضا<select name="mode" id="mode" onchange="toggleMode()">
+ <option value="days">تعداد روز از اولین اتصال</option>
+ <option value="fixed">تاریخ جلالی و ساعت تهران</option>
+ <option value="none">نامحدود</option></select></label>
+ <fieldset id="box-days"><label>مدت اعتبار (روز)<input required type="number" min="1" max="36500" name="days" value="${r?.duration_days||30}"></label>
+ <small>${r?.activated_ts?'مبدأ محاسبه به وقت تهران · '+date(r.activated_ts):'هر روز ۲۴ ساعت از اولین اتصال موفق است.'}</small></fieldset>
+ <fieldset id="box-fixed">
+ <div class="picker"><select aria-label="روز" id="jd"></select>
+ <select aria-label="ماه" id="jm" onchange="updateDays()">${options(1,12,t.month,months)}</select>
+ <select aria-label="سال" id="jy" onchange="updateDays()">${options(1348,Math.max(1550,+t.year),t.year)}</select></div>
+ <label>ساعت تهران<input id="jt" required type="time" step="1" value="${r?.expire_ts?t.hour+':'+t.minute+':'+t.second:'23:59:59'}"></label></fieldset>`)
+ $('mode').value=!r||r.duration_days?'days':r.expire_ts?'fixed':'none'
+ updateDays()
+ $('jd').value=t.day
+ toggleMode()
+
+}
+function normalized(path){
+ const value=path.trim().replace(/^\/+|\/+$/g,'')
+ return value?'/'+value+'/':'/'
+}
+function pathSettings(){
+ show('path','تنظیمات مسیر پنل',`
+ <label>مسیر پنل<input id="path" name="path" maxlength="128" value="${esc(state.path)}" placeholder="/panel/"></label>
+ <small>حروف انگلیسی، عدد، خط تیره و زیرخط مجازند. برای بازگشت به ریشه، / وارد کنید.</small>
+ <p dir="ltr" id="preview" style="overflow-wrap:anywhere"></p>
+ <small>پس از ذخیره به آدرس جدید منتقل می‌شوید و مسیر قبلی بسته می‌شود.</small>`)
+ $('path').oninput=()=>$('preview').textContent=location.origin+normalized($('path').value)
+ $('path').oninput()
+}
+function settings(){show('config','تنظیمات اتصال',`
+ خروجی فعلی <bdi>${esc(state.target)}</bdi><textarea name="link" placeholder="vless://"></textarea>
+ <small>TCP و TLS · برای حفظ خروجی فعلی خالی بگذارید. تغییر خروجی ارتباط‌های جاری را مختل می‌کند.</small>
+ DNS<input name="dns" required value="${esc(state.dns)}">
+ <small>حداکثر سه IPv4 با ویرگول انگلیسی. تغییر DNS باعث اتصال مجدد کاربران می‌شود.</small>`)}
+function admin(){show('admin','تغییر رمز مدیر','رمز فعلی<input type="password" name="old" required>رمز جدید · حداقل ۱۴ نویسه<input type="password" name="password" minlength="14" required>')}
+refresh();setInterval(()=>{if($('login').hidden)refresh()},4000)
+</script></html>

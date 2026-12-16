@@ -1,0 +1,9 @@
+https://{$DOMAIN}:9443 {
+ tls {
+  issuer acme {
+   disable_tlsalpn_challenge
+  }
+ }
+ encode gzip
+ reverse_proxy panel:8080
+}
