@@ -1,16 +1,28 @@
-# OpenVPN
-برای انتقال، هنگام اجرای سرویس و بدون تغییر هم‌زمان تنظیمات، دستور زیر را اجرا کنید.
+# VanessaVPN
 
-    sh export.sh
+An English-language admin panel for an OpenVPN gateway with a VLESS outbound. The dashboard refreshes every four seconds while the tab is visible. The interface uses inline SVG and system fonts and makes no requests to external asset providers.
 
-فایل ZIP در پوشه والد ایجاد می‌شود. کلیدها و اطلاعات ورود داخل آن هستند. فقط از مسیر امن منتقل کنید.
-روی مقصد Linux x86_64 با Docker Engine و Compose v2 و پشتیبانی TUN و TPROXY، فایل را در یک پوشه خصوصی استخراج کنید.
-پورت‌های TCP شماره 80 و 8443 و 9443 باید آزاد و قابل دسترس باشند.
-رکورد DNS را به سرور مقصد منتقل کنید. اگر نام دامنه عوض شده، DOMAIN را در فایل .env تغییر دهید.
+![VanessaVPN dashboard with sample accounts](docs/dashboard.png)
 
-    sh start.sh
+## Manage access
 
-پنل روی HTTPS پورت 9443 است. صدور و تمدید گواهی با Caddy و پورت 80 انجام می‌شود.
-اگر دامنه عوض شد پروفایل جدید بگیرید. در صورت حفظ نام دامنه پروفایل قبلی معتبر است.
-نسخه‌های مبدا و مقصد داده‌های مستقل دارند. پس از انتقال فقط یکی را فعال نگه دارید.
-پس از بارگذاری موفق تصاویر می‌توانید images.tar را حذف کنید.
+- Add users, set traffic quotas, reset recorded usage and disconnect sessions.
+- Set expiry to a number of days from the first connection, a fixed Jalali date in Tehran time, or unlimited access.
+- Download `VanessaVPN.ovpn`. Each user signs in with their own credentials.
+- Configure VLESS over TCP with TLS, DNS servers, the admin password and the panel path in **Settings**.
+
+## Deployment scope
+
+This repository contains the application source. A fresh clone alone cannot start the gateway. The current deployment expects an initialized data directory and an Xray executable. The private transfer archive includes these files and the Docker images.
+
+Use a Linux x86-64 host with Docker Engine, Compose v2, TUN and TPROXY support. Allow inbound TCP traffic on ports 80 (certificate validation), 8443 (OpenVPN) and 9443 (admin HTTPS).
+
+## Move an existing installation
+
+1. Run `sh export.sh` in the running deployment directory. Avoid changing settings during export.
+2. Transfer the ZIP from the parent directory securely. It contains credentials, private keys, the user database and outbound configuration. Never publish it or commit it to Git.
+3. Extract the archive into a private directory on the destination. Point DNS to the new host. If the hostname changes, update `DOMAIN` in `.env`.
+4. Run `sh start.sh`. Caddy obtains and renews the HTTPS certificate using port 80. The admin panel uses HTTPS on port 9443 and retains its configured path.
+5. Verify the destination and keep only one instance active. The databases are independent. If the hostname changed, download a new client profile.
+
+After the images have loaded successfully, you can remove `images.tar`.
