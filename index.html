@@ -954,6 +954,33 @@
         border: 1px solid var(--line);
       }
     }
+    #sync {
+      color: var(--mint);
+      padding: 5px;
+      margin-left: -5px;
+    }
+    #sync.failed {
+      color: var(--red);
+    }
+    #sync.failed #cycle {
+      visibility: hidden;
+    }
+    #cycle {
+      animation: countdown 4s linear forwards;
+    }
+    @keyframes countdown {
+      from {
+        stroke-dashoffset: 100;
+      }
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+    textarea[name="link"] {
+      min-height: 145px;
+      font: 13px/1.5 monospace;
+      word-break: break-all;
+    }
   </style>
   <body>
     <div id="boot">
@@ -1107,7 +1134,39 @@
           </div>
         </section>
         <footer class="row between">
-          <span id="sync"></span><span>Jalali calendar · Tehran time</span>
+          <button
+            type="button"
+            class="flat"
+            id="sync"
+            onclick="refresh()"
+            aria-label="Refresh dashboard"
+          >
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+              <circle
+                cx="12"
+                cy="12"
+                r="9"
+                stroke="currentColor"
+                opacity=".18"
+                stroke-width="2"
+                fill="none"
+              />
+              <circle
+                id="cycle"
+                cx="12"
+                cy="12"
+                r="9"
+                transform="rotate(-90 12 12)"
+                stroke="currentColor"
+                pathLength="100"
+                stroke-dasharray="100"
+                stroke-linecap="round"
+                stroke-width="2"
+                fill="none"
+              />
+              <circle cx="12" cy="12" r="3" fill="currentColor" />
+            </svg>
+          </button>
         </footer>
       </main>
     </div>
@@ -1403,8 +1462,10 @@
           .replaceAll("<", "&lt;")
           .replaceAll(">", "&gt;")
           .replaceAll('"', "&quot;");
+      let pollTimer;
       async function refresh() {
         if (busy || document.hidden) return;
+        clearTimeout(pollTimer);
         busy = true;
         try {
           const res = await fetch("state", {
@@ -1412,7 +1473,9 @@
           });
           if (res.status === 401) {
             $("modal").close();
-            views.length=0;depth=0;$("form").replaceChildren();
+            views.length = 0;
+            depth = 0;
+            $("form").replaceChildren();
             $("login").hidden = false;
             $("main").hidden = true;
             $("boot").hidden = true;
@@ -1432,12 +1495,16 @@
           $("status").textContent = state.up
             ? "Gateway online"
             : "Status unavailable";
-          $("sync").textContent =
-            "Updated " +
-            new Date(state.now * 1000).toLocaleTimeString("en-GB", {
-              timeZone: tehran,
-            }) +
-            " · Every 4s";
+          const updated = new Date(state.now * 1000).toLocaleTimeString(
+            "en-GB",
+            { timeZone: tehran },
+          );
+          $("sync").classList.remove("failed");
+          $("sync").title =
+            "Updated " + updated + " · Every 4s · Click to refresh";
+          $("sync").setAttribute("aria-label", $("sync").title);
+          for (const animation of $("cycle").getAnimations())
+            animation.currentTime = 0;
           $("active").textContent = state.up
             ? state.users.filter((r) => r.active).length
             : "—";
@@ -1450,7 +1517,9 @@
         } catch {
           $("status").className = "chip bad";
           $("status").textContent = "Connection lost";
-          $("sync").textContent = "Showing last known data · Retrying…";
+          $("sync").classList.add("failed");
+          $("sync").title = "Connection lost · Click to retry";
+          $("sync").setAttribute("aria-label", $("sync").title);
           $("bootText").textContent = "Gateway unavailable. Retrying…";
           if (!$("login").hidden) {
             $("authError").textContent =
@@ -1459,6 +1528,7 @@
           }
         } finally {
           busy = false;
+          if ($("login").hidden) pollTimer = setTimeout(refresh, 4000);
         }
       }
       function statusOf(r) {
@@ -1741,16 +1811,38 @@
             location.origin + normalized($("path").value));
         $("path").oninput();
       }
-      function settings() {
+      async function settings() {
         show(
           "config",
           "Connection settings",
           `
- <p>Current outbound · ${esc(state.target)}</p><label>VLESS link<textarea name="link" placeholder="vless://" spellcheck="false"></textarea></label>
- <small>TCP with TLS. Leave blank to keep the current outbound. Saving restarts the proxy.</small>
+ <p>Current outbound · ${esc(state.target)}</p><label>VLESS link<textarea name="link" placeholder="Loading active link…" autocomplete="off" spellcheck="false" required readonly></textarea></label>
+ <small>TCP with TLS. Saving restarts the proxy.</small>
  <label>DNS servers<input name="dns" required value="${esc(state.dns)}"></label>
  <small>Enter up to three comma-separated IPv4 addresses. DNS changes reconnect all users.</small>`,
         );
+        const link = $("form").elements.link;
+        const save = $("form").querySelector("button.primary");
+        save.disabled = true;
+        try {
+          const res = await fetch("connection", {
+            cache: "no-store",
+            signal: AbortSignal.timeout(10000),
+          });
+          if (res.status === 401) return location.reload();
+          if (!res.ok) throw Error();
+          const cfg = await res.json();
+          if (!link.isConnected) return;
+          link.value = cfg.link;
+          link.placeholder = "vless://";
+          link.readOnly = false;
+          save.disabled = false;
+        } catch {
+          if (!link.isConnected) return;
+          link.placeholder = "Link unavailable";
+          $("err").textContent =
+            "Unable to load the active link. Reopen settings to retry.";
+        }
       }
       function admin() {
         show(
@@ -1760,9 +1852,7 @@
         );
       }
       refresh();
-      setInterval(() => {
-        if ($("login").hidden) refresh();
-      }, 4000);
+
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden && $("login").hidden) refresh();
       });

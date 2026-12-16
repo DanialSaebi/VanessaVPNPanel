@@ -219,6 +219,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.route():return
         if self.path=='/':return self.send(Path('/index.html').read_text(),mime='text/html; charset=utf-8')
         if sessions.get(self.token(),0)<time.time():return self.send({},401)
+        if self.path=='/connection':
+            return self.send(json.loads(Path('settings').read_text()))
         if self.path!='/state':return self.send({},404)
         online=live()
         users=sql('select username,vol_limit,vol_used,expire_ts,duration_days,activated_ts,last_connect,last_ip from users order by username')
