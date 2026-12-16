@@ -26,3 +26,4 @@ Use a Linux x86-64 host with Docker Engine, Compose v2, TUN and TPROXY support. 
 5. Verify the destination and keep only one instance active. The databases are independent. If the hostname changed, download a new client profile.
 
 After the images have loaded successfully, you can remove `images.tar`.
+# VanessaVPNPanel
