@@ -2,6 +2,7 @@
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23090d12'/%3E%3Cpath fill='%2361ecc5' d='M4 6h6l6 14 6-14h6L19 27h-6Z'/%3E%3C/svg%3E" />
   <title>VanessaVPN · Gateway</title>
   <style>
     :root {
@@ -1665,7 +1666,7 @@
           msg("This user no longer exists.");
           return goBack();
         }
-        if (op === "profile") return downloadProfile(name);
+        if (op === "profile") return downloadProfile();
         if (op === "edit") return edit(r);
         const labels = {
           reset: "Reset usage",
@@ -1677,7 +1678,7 @@
             "Recorded usage will be cleared. Active session traffic will still count.",
           kick: "This ends the current session. The user can sign in again.",
           delete:
-            "This permanently removes the account, invalidates its profiles and clears its usage history.",
+            "This permanently removes the account and clears its usage history.",
         };
         show(
           op,
@@ -1716,14 +1717,13 @@
           }
         };
       }
-      function downloadProfile(name) {
+      function downloadProfile() {
         if (!state.users.length)
           return msg("Add a user before downloading a profile.");
         openDialog(
           "Download profile",
           `
-          <label>User<select name="name">${state.users.map((r) => "<option " + (r.username === name ? "selected" : "") + ">" + esc(r.username) + "</option>").join("")}</select></label>
-          <p>VanessaVPN.ovpn includes a personal certificate and private key. Share it only with the selected user. Their username and password are still required.</p>
+          <p>All users share this profile and private key. Give it only to trusted users. Each person signs in with their own username and password.</p>
           <p class="bad" id="err" role="alert"></p>
           <div class="actions row"><button class="primary">Download .ovpn</button></div>`,
         );
@@ -1731,7 +1731,7 @@
           e.preventDefault();
           const btn = e.submitter;
           btn.disabled = true;
-          btn.innerHTML = '<i class="spin"></i> Issuing certificate…';
+          btn.innerHTML = '<i class="spin"></i> Preparing profile…';
           try {
             const res = await fetch("profile", {
               method: "POST",
@@ -1757,7 +1757,7 @@
           } catch {
             if (btn.isConnected)
               $("err").textContent =
-                "Unable to issue a profile. Refresh and retry.";
+                "Unable to download the profile. Refresh and retry.";
           } finally {
             btn.disabled = false;
             btn.textContent = "Download .ovpn";

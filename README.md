@@ -8,7 +8,7 @@ An English-language admin panel for an OpenVPN gateway with a VLESS outbound. Th
 
 - Add users, set traffic quotas, reset recorded usage and disconnect sessions.
 - Set expiry to a number of days from the first connection, a fixed Jalali date in Tehran time, or unlimited access.
-- Select a user and download `VanessaVPN.ovpn`. Each download includes a new private key and a client certificate valid for 825 days. Only the matching account can authenticate with that profile. A username and password are also required. Earlier downloads for the account stay valid until expiry or account deletion. Keep profiles private.
+- Download the shared `VanessaVPN.ovpn` only for trusted users. Everyone receives the same private key and client certificate and signs in with individual credentials. Disable access by deleting the account or changing its password. Existing CA-signed client profiles work until expiry. The VPN CA is issued for 20 years and server and shared client certificates for 12 years. Redistribute profiles before their embedded certificates expire.
 - Configure VLESS over TCP with TLS, DNS servers, the admin password and the panel path in **Settings**.
 
 ## Deployment scope

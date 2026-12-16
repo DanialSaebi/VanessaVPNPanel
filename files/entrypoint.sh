@@ -1,18 +1,23 @@
 #!/bin/bash
-set -e
+set -eo pipefail
+umask 077
 mkdir -p /data/pki /data/clients
 
 # ---------- PKI (generated once, persisted in /data) ----------
 if [ ! -f /data/pki/ca.crt ]; then
-    echo "[init] generating CA (10 years)..."
+    echo "[init] generating CA (20 years)..."
     openssl req -x509 -newkey rsa:2048 -nodes \
         -keyout /data/pki/ca.key -out /data/pki/ca.crt \
-        -days 3650 -subj "/CN=VPN-CA" \
+        -days 7305 -subj "/CN=VPN-CA" \
         -addext "basicConstraints=critical,CA:TRUE" 2>/dev/null
+elif ! openssl x509 -in /data/pki/ca.crt -checkend $((4384*86400)) -noout; then
+    # Keep the trust anchor's key and subject for already distributed profiles.
+    openssl x509 -in /data/pki/ca.crt -signkey /data/pki/ca.key -days 7305 -out /data/pki/ca.new
+    mv /data/pki/ca.new /data/pki/ca.crt
 fi
 
 if [ ! -f /data/pki/server.crt ]; then
-    echo "[init] generating server certificate (10 years)..."
+    echo "[init] generating server certificate (12 years)..."
     openssl genrsa -out /data/pki/server.key 2048 2>/dev/null
     cat > /tmp/server-csr.cnf <<'EOF'
 [req]
@@ -29,11 +34,34 @@ subjectAltName = DNS:vpn.internal
 EOF
     openssl req -new -batch -out /tmp/server.csr -key /data/pki/server.key -config /tmp/server-csr.cnf 2>/dev/null
     openssl x509 -req -in /tmp/server.csr -CA /data/pki/ca.crt -CAkey /data/pki/ca.key \
-        -CAcreateserial -out /data/pki/server.crt -days 3650 \
+        -CAcreateserial -out /data/pki/server.crt -days 4383 \
         -extfile /tmp/server-csr.cnf -extensions ext 2>/dev/null
     rm -f /tmp/server.csr /tmp/server-csr.cnf
-    echo "[init] PKI ready"
 fi
+
+cd /data/pki
+if [ ! -f shared.key ]; then
+    openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 -out shared.key
+fi
+if [ ! -f shared.crt ]; then
+    openssl req -new -key shared.key -subj /CN=VanessaVPN-client \
+        -addext basicConstraints=critical,CA:FALSE -addext keyUsage=critical,digitalSignature \
+        -addext extendedKeyUsage=clientAuth |
+        openssl x509 -req -copy_extensions copy -CA ca.crt -CAkey ca.key -days 4383 -out shared.new
+    mv shared.new shared.crt
+fi
+
+# Renew short-lived installations without changing keys or certificate purposes.
+for name in server shared; do
+    if ! openssl x509 -in "$name.crt" -checkend $((3653*86400)) -noout; then
+        openssl x509 -in "$name.crt" -x509toreq -signkey "$name.key" -copy_extensions copy |
+            openssl x509 -req -copy_extensions copy -CA ca.crt -CAkey ca.key -days 4383 -out "$name.new"
+        mv "$name.new" "$name.crt"
+    fi
+done
+openssl verify -CAfile ca.crt -purpose sslserver server.crt
+openssl verify -CAfile ca.crt -purpose sslclient shared.crt
+cd - >/dev/null
 chmod 600 /data/pki/*.key 2>/dev/null || true
 
 # ---------- users database ----------

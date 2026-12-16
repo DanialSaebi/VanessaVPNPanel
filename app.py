@@ -30,9 +30,6 @@ for column in ('duration_days','activated_ts'):
     if column not in columns:
         sql(f'alter table users add column {column} integer not null default 0')
 
-if 'cert_id' not in columns:
-    sql('alter table users add column cert_id text')
-
 def panel_path():
     file=Path('panel_path')
     return file.read_text().strip() if file.exists() else ''
@@ -96,23 +93,8 @@ def enforce():
 sessions={}
 attempts={}
 lock=threading.Lock()
-def profile(name):
-    import tempfile
-    check(re.fullmatch('[A-Za-z0-9_-]{1,32}',name))
-    sql('update users set cert_id=? where username=? and cert_id is null',secrets.token_hex(16),name)
-    rows=sql('select cert_id from users where username=?',name)
-    check(rows)
-    identity=rows[0]['cert_id']
-    check(re.fullmatch('[0-9a-f]{32}',identity))
-    with tempfile.TemporaryDirectory() as tmp:
-        key=Path(tmp)/'client.key'
-        ext=Path(tmp)/'extensions'
-        ext.write_text('basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=clientAuth\n')
-        csr=subprocess.check_output(['openssl','req','-new','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1',
-            '-noenc','-keyout',str(key),'-subj','/CN='+identity],stderr=subprocess.PIPE,timeout=10)
-        cert=subprocess.check_output(['openssl','x509','-req','-sha256','-CA','pki/ca.crt','-CAkey','pki/ca.key',
-            '-set_serial',str(secrets.randbits(159) or 1),'-days','825','-extfile',str(ext)],input=csr,stderr=subprocess.PIPE,timeout=10)
-        return f"""client
+def profile():
+    return f"""client
 dev tun
 proto tcp-client
 remote {domain} 8443
@@ -126,10 +108,10 @@ tls-version-min 1.2
 {Path('pki/ca.crt').read_text().strip()}
 </ca>
 <cert>
-{cert.decode().strip()}
+{Path('pki/shared.crt').read_text().strip()}
 </cert>
 <key>
-{key.read_text().strip()}
+{Path('pki/shared.key').read_text().strip()}
 </key>
 """
 
@@ -258,7 +240,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(cookie=token)
                 if sessions.get(self.token(),0)<now:return self.send({},401)
                 if self.path=='/profile':
-                    return self.send(profile(d['name']),mime='application/x-openvpn-profile')
+                    return self.send(profile(),mime='application/x-openvpn-profile')
                 if self.path=='/logout':
                     sessions.pop(self.token(),None)
                     return self.send(cookie='')

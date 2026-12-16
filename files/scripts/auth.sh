@@ -3,9 +3,7 @@
 U=$(sed -n '1p' "$1" | tr -d '\r\n')
 P=$(sed -n '2p' "$1" | tr -d '\r\n')
 echo "$U" | grep -qE '^[a-zA-Z0-9_-]{1,32}$' || exit 1
-identity=${X509_0_CN:-}
-[[ "$identity" =~ ^[0-9a-f]{32}$ ]] || exit 1
-stored=$(sqlite3 -cmd '.timeout 3000' /data/users.db "SELECT pass FROM users WHERE username='$U' AND cert_id='$identity'") || exit 1
+stored=$(sqlite3 -cmd '.timeout 3000' /data/users.db "SELECT pass FROM users WHERE username='$U'") || exit 1
 case "$stored" in
  '$6$'*) hash=$(printf '%s\n' "$P" | openssl passwd -6 -stdin -salt "$(echo "$stored"|cut -d'$' -f3)") ;;
  *) hash=$(printf '%s' "$P" | sha256sum | cut -d' ' -f1) ;;
