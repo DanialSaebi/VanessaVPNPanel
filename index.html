@@ -864,6 +864,96 @@
         transition: none !important;
       }
     }
+
+    .dialogHeader {
+      position: sticky;
+      top: -1px;
+      z-index: 2;
+      background: var(--card);
+      padding: 10px 0 12px;
+    }
+    .dialogHeader .row {
+      margin: 0 -8px 8px;
+    }
+    .dialogHeader h2 {
+      outline: 0;
+      overflow-wrap: anywhere;
+    }
+    #form {
+      padding-top: 0;
+    }
+    .return {
+      color: var(--mint);
+    }
+    .actionTitle {
+      text-align: right;
+      padding-right: 24px;
+    }
+    .quick {
+      display: flex;
+      justify-content: flex-end;
+      gap: 4px;
+    }
+    .quick button {
+      padding: 8px;
+      color: #b5c5d6;
+      min-width: 36px;
+      min-height: 36px;
+    }
+    .quick button:hover,
+    .quick button:focus-visible {
+      color: var(--mint);
+      background: #193433;
+    }
+    .quick [data-op="delete"] {
+      color: var(--red);
+    }
+    .quick [data-op="delete"]:hover {
+      background: #46232e;
+      color: #ffabb2;
+    }
+    .actions button.bad {
+      background: #ff9399;
+      color: #330a11;
+    }
+    @media (min-width: 761px) and (max-width: 1060px) {
+      td,
+      th {
+        padding-inline: 7px;
+      }
+      .quick {
+        display: grid;
+        grid-template-columns: repeat(3, 36px);
+      }
+      td[data-label] {
+        white-space: normal;
+        min-width: 100px;
+      }
+      td:first-child b {
+        max-width: 90px;
+      }
+    }
+    @media (max-width: 760px) {
+      td:last-child {
+        grid-row: 4;
+        grid-column: 1/-1;
+        justify-self: stretch;
+      }
+      td:nth-child(4) {
+        padding: 0;
+      }
+      .quick {
+        justify-content: space-between;
+        border-top: 1px solid var(--line);
+        padding-top: 10px;
+      }
+      .quick button {
+        width: 44px;
+        height: 42px;
+        background: #1a2530;
+        border: 1px solid var(--line);
+      }
+    }
   </style>
   <body>
     <div id="boot">
@@ -909,7 +999,11 @@
       <nav>
         <div class="wrap row">
           <div class="brand"></div>
-          <button onclick="preferences()" class="flat" aria-label="Settings">
+          <button
+            onclick="navigate(preferences)"
+            class="flat"
+            aria-label="Settings"
+          >
             <i data-icon="settings"></i><span>Settings</span>
           </button>
           <button onclick="logout(this)" class="flat" aria-label="Sign out">
@@ -923,7 +1017,10 @@
             <h1>Overview</h1>
             <p>Gateway activity and user access</p>
           </div>
-          <button onclick="downloadProfile()" aria-label="Download profile">
+          <button
+            onclick="navigate(downloadProfile)"
+            aria-label="Download profile"
+          >
             <i data-icon="download"></i><span>Download profile</span>
           </button>
         </div>
@@ -957,7 +1054,7 @@
                 class="flat"
                 aria-label="Connection settings"
                 data-icon="arrow"
-                onclick="settings()"
+                onclick="navigate(settings)"
               ></button>
             </div>
           </section>
@@ -986,7 +1083,7 @@
               <option>Expired</option>
               <option>Quota reached</option>
             </select>
-            <button class="primary" onclick="edit()">
+            <button class="primary" onclick="navigate(edit)">
               <i data-icon="plus"></i>Add user
             </button>
           </div>
@@ -998,7 +1095,7 @@
                 <th>Data usage</th>
                 <th>Expiry</th>
                 <th>Last connection</th>
-                <th aria-label="Actions"></th>
+                <th class="actionTitle">Actions</th>
               </tr>
             </thead>
             <tbody id="rows"></tbody>
@@ -1021,6 +1118,7 @@
       const shapes = {
         lock: "M5 10h14v11H5z M8 10V7a4 4 0 018 0v3 M12 14v3",
         eye: "M2 12Q12 -3 22 12Q12 27 2 12Z M15 12a3 3 0 11-6 0 3 3 0 016 0",
+        back: "M20 12H4m7-7-7 7 7 7",
         arrow: "M4 12h16m-7-7 7 7-7 7",
         exit: "M10 4H4v16h6 M10 12h11m-5-5 5 5-5 5",
         settings:
@@ -1314,6 +1412,7 @@
           });
           if (res.status === 401) {
             $("modal").close();
+            views.length=0;depth=0;$("form").replaceChildren();
             $("login").hidden = false;
             $("main").hidden = true;
             $("boot").hidden = true;
@@ -1391,7 +1490,7 @@
  <td><span class="chip ${r.blocked ? "bad" : r.active ? "good" : ""}">${statusOf(r)}</span></td>
  <td data-label="Data usage">${bytes(r.vol_used)} <span class="muted">/ ${r.vol_limit ? bytes(r.vol_limit) : "∞"}</span>${r.vol_limit ? '<progress aria-label="Quota used" value="' + r.vol_used + '" max="' + r.vol_limit + '"></progress>' : ""}</td>
  <td data-label="Expiry">${expiryLabel(r)}</td><td data-label="Last connection">${date(r.last_connect)}<small>${esc(r.last_ip || "")}</small></td>
- <td><button class="flat" data-user="${esc(r.username)}" aria-label="Manage ${esc(r.username)}">${icon("more")}</button></td></tr>`,
+ <td><div class="quick">${rowActions(r)}</div></td></tr>`,
           )
           .join("");
         if (previousRows !== html) {
@@ -1402,11 +1501,45 @@
       function option(id, title, info, action) {
         return `<button type="button" class="option" data-action="${action}">${icon(id)}<div>${title}<small>${info}</small></div>${icon("arrow")}</button>`;
       }
+      // History contains only positions. Form values never enter browser history.
+      const views = [];
+      let depth = 0;
+      history.replaceState({ level: 0 }, "");
+      function navigate(view) {
+        views.splice(depth, views.length - depth, view);
+        history.pushState({ level: ++depth }, "");
+        view();
+      }
+      function goBack() {
+        if (depth) history.back();
+      }
+      function closeAll() {
+        if (depth) history.go(-depth);
+      }
+      window.addEventListener("popstate", (e) => {
+        depth = e.state?.level || 0;
+        if (!depth || !state || !views[depth - 1]) {
+          depth = 0;
+          $("modal").close();
+          $("form").replaceChildren();
+          return;
+        }
+        views[depth - 1]();
+      });
+      $("modal").addEventListener("cancel", (e) => {
+        e.preventDefault();
+        goBack();
+      });
       function openDialog(title, body) {
         $("form").innerHTML =
-          `<div class="row between"><h2 id="title">${esc(title)}</h2><button class="flat" type="button" aria-label="Close" onclick="$('modal').close()">${icon("close")}</button></div>` +
-          body;
-        $("modal").showModal();
+          `<div class="dialogHeader"><div class="row between">
+          <button class="flat return" type="button" onclick="goBack()">
+            ${icon("back")} Back to ${depth > 1 ? "Settings" : "Overview"}
+          </button>
+          <button class="flat" type="button" aria-label="Close" title="Close" onclick="closeAll()">${icon("close")}</button>
+          </div><h2 id="title" tabindex="-1">${esc(title)}</h2></div>` + body;
+        if (!$("modal").open) $("modal").showModal();
+        $("title").focus({ preventScroll: true });
         $("modal").scrollTop = 0;
       }
       function menu(title, items, choose) {
@@ -1417,8 +1550,7 @@
           .forEach(
             (btn) =>
               (btn.onclick = () => {
-                $("modal").close();
-                choose(btn.dataset.action);
+                navigate(() => choose(btn.dataset.action));
               }),
           );
       }
@@ -1436,52 +1568,59 @@
           (key) => ({ config: settings, path: pathSettings, admin })[key](),
         );
       }
+      function rowActions(r) {
+        const actions = [
+          ["edit", "edit", "Edit user"],
+          ["profile", "download", "Download profile"],
+          ["reset", "reset", "Reset usage"],
+          ...(r.active ? [["kick", "exit", "Disconnect"]] : []),
+          ["delete", "trash", "Delete user"],
+        ];
+        return actions
+          .map(
+            ([op, glyph, text]) =>
+              `<button class="flat" data-op="${op}" data-user="${esc(r.username)}" title="${text}" aria-label="${text} · ${esc(r.username)}">${icon(glyph)}</button>`,
+          )
+          .join("");
+      }
       $("rows").onclick = (e) => {
-        const btn = e.target.closest("[data-user]");
-        if (!btn) return;
-        const name = btn.dataset.user,
-          r = state.users.find((r) => r.username === name);
-        menu(
-          name,
-          option(
-            "download",
-            "Download profile",
-            "Includes a private key for this account",
-            "profile",
-          ) +
-            option("edit", "Edit user", "Password, quota and expiry", "edit") +
-            (r.active
-              ? option("exit", "Disconnect", "End the current session", "kick")
-              : "") +
-            option("reset", "Reset usage", "Clear recorded traffic", "reset") +
-            option(
-              "trash",
-              "Delete user",
-              "Permanently remove this account",
-              "delete",
-            ),
-          (op) => {
-            if (op === "profile") return downloadProfile(name);
-            if (op === "edit") return edit(r);
-            const labels = {
-              reset: "Reset usage",
-              kick: "Disconnect",
-              delete: "Delete user",
-            };
-            show(
-              op,
-              labels[op],
-              `<input type="hidden" name="name" value="${esc(name)}"><p>${esc(name)} · ${{ reset: "Recorded data usage will be cleared. Active session traffic will still count.", kick: "The user can reconnect with valid credentials.", delete: "This account and its usage history will be removed." }[op]}</p>`,
-              labels[op],
-            );
-          },
-        );
+        const button = e.target.closest("[data-op]");
+        if (!button) return;
+        const { user, op } = button.dataset;
+        navigate(() => userAction(user, op));
       };
+      function userAction(name, op) {
+        const r = state.users.find((u) => u.username === name);
+        if (!r) {
+          msg("This user no longer exists.");
+          return goBack();
+        }
+        if (op === "profile") return downloadProfile(name);
+        if (op === "edit") return edit(r);
+        const labels = {
+          reset: "Reset usage",
+          kick: "Disconnect",
+          delete: "Delete user",
+        };
+        const details = {
+          reset:
+            "Recorded usage will be cleared. Active session traffic will still count.",
+          kick: "This ends the current session. The user can sign in again.",
+          delete:
+            "This permanently removes the account, invalidates its profiles and clears its usage history.",
+        };
+        show(
+          op,
+          labels[op] + " · " + name,
+          `<input type="hidden" name="name" value="${esc(name)}"><p>${details[op]}</p>`,
+          labels[op],
+        );
+      }
       function show(op, title, fields, submit = "Save changes") {
         openDialog(
           title,
           fields +
-            `<p class="bad" role="alert" id="err"></p><div class="row actions"><button type="button" class="flat" onclick="$('modal').close()">Cancel</button><button class="${op === "delete" ? "bad" : "primary"}">${submit}</button></div>`,
+            `<p class="bad" role="alert" id="err"></p><div class="row actions"><button type="button" class="flat" onclick="goBack()">Cancel</button><button class="${op === "delete" ? "bad" : "primary"}">${submit}</button></div>`,
         );
         $("form").onsubmit = async (e) => {
           e.preventDefault();
@@ -1489,10 +1628,10 @@
           if (d.mode === "fixed") d.expiry = fixedExpiry();
           try {
             await post("change", { op, ...d }, e.submitter);
-            $("modal").close();
             if (op === "path")
               return location.replace(location.origin + normalized(d.path));
             if (op === "admin") return location.reload();
+            if (e.submitter.isConnected) goBack();
             msg(
               {
                 add: "User created",
@@ -1503,7 +1642,7 @@
             );
             await refresh();
           } catch (err) {
-            $("err").textContent = err.message;
+            if (e.submitter.isConnected) $("err").textContent = err.message;
           }
         };
       }
@@ -1544,10 +1683,11 @@
             link.click();
             link.remove();
             setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-            $("modal").close();
+            if (btn.isConnected) goBack();
           } catch {
-            $("err").textContent =
-              "Unable to issue a profile. Refresh and retry.";
+            if (btn.isConnected)
+              $("err").textContent =
+                "Unable to issue a profile. Refresh and retry.";
           } finally {
             btn.disabled = false;
             btn.textContent = "Download .ovpn";
