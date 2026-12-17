@@ -9,16 +9,16 @@ An English-language admin panel for an OpenVPN gateway with multiple VLESS outbo
 - Add users, set traffic quotas, reset recorded usage and disconnect sessions.
 - Set expiry to a number of days from the first connection, a fixed Jalali date in Tehran time, or unlimited access.
 - Download the shared `VanessaVPN.ovpn` only for trusted users. Everyone receives the same private key and client certificate and signs in with individual credentials. Disable access by deleting the account or changing its password. Existing CA-signed client profiles work until expiry. The VPN CA is issued for 20 years and server and shared client certificates for 12 years. Redistribute profiles before their embedded certificates expire.
-- Configure VLESS over TCP with TLS, DNS servers, the admin password and the panel path in **Settings**.
+- Use the sidebar to switch pages. On smaller screens, open the menu at the top left. Each page has a bookmarkable URL. Change the admin password in **Security** and the dashboard address in **Panel path**.
 
 ## Routing and subscriptions
 
-- Open **Settings → Outbounds** to add named VLESS TCP/TLS links. The first entry, `default`, handles unmatched traffic. Store real links only in the private panel.
+- Open **Outbounds** to add named VLESS TCP/TLS links. The first entry, `default`, handles unmatched traffic. Store real links only in the private panel.
 - Open **Inbounds** to enable listeners on TCP ports 8443–8450. Allow the chosen ports in the host firewall. Existing accounts start on 8443. Select one or more memberships under **Edit user**. Clearing all suspends access. Download a profile for each enabled port. Quotas aggregate sessions across ports.
 - In **Routing table**, add rules in priority order. Select an inbound or all inbounds, then a destination and outbound. The first match wins. Domain entries include subdomains and depend on visible hostnames in HTTP, TLS or QUIC. Encrypted hostnames may require IP rules. Use separate Iranian sites and Iranian IP rules to cover both.
 - Run `sh update-iran.sh` from the host with curl and Python 3 to install or refresh [Iran Hosted Domains](https://github.com/bootmortis/iran-hosted-domains) and [IPdeny IPv4 ranges](https://www.ipdeny.com/ipblocks/data/aggregated/ir-aggregated.zone). Save routing again to apply updates. Lists are snapshots and may be incomplete.
-- In **DNS & profile**, select resolver IPs and optionally route TCP/UDP port 53 before all other rules. Encrypted DNS follows the regular table. Set a download filename without the extension. Changing DNS addresses or listener ports reconnects users.
-- Use **Subscription link** in a user row to create or revoke a private account status page. Anyone with the URL can view that account's usage and expiry. Creating a replacement invalidates the old URL. The server stores only a hash of the token.
+- In **DNS**, select resolver IPs and optionally route TCP/UDP port 53 before all other rules. Encrypted DNS follows the regular table. Use **VPN profile** to set a download filename without the extension. Changing DNS addresses or listener ports reconnects users.
+- Use **Subscriptions** or select **Subscription link** in a user row to create or revoke a private account status page. Anyone with the URL can view that account's usage and expiry. Creating a replacement invalidates the old URL. The server stores only a hash of the token.
 - Keep the data and TLS directories, transfer archives, private keys, and environment files outside Git. Test policy changes with `python3 -m unittest`.
 
 ## Deployment scope

@@ -7,12 +7,15 @@
   <style>
     :root {
       color-scheme: dark;
-      --bg: #090d12;
-      --card: #11171f;
-      --line: #25303b;
-      --muted: #99a8b8;
-      --mint: #61ecc5;
       --red: #ff9298;
+      --rail: 236px;
+      --pad: clamp(24px, 3vw, 54px);
+      --bg: #090e16;
+      --card: #111924;
+      --line: #23303e;
+      --muted: #99aabe;
+      --mint: #52eac3;
+      --gap: 20px;
     }
     * {
       box-sizing: border-box;
@@ -22,7 +25,9 @@
     }
     body {
       margin: 0;
-      background: var(--bg);
+      background:
+        radial-gradient(ellipse at 68% 0%, #101d2b, transparent 58%), var(--bg);
+      min-height: 100dvh;
       color: #f3f6fa;
       font:
         14px/1.5 Inter,
@@ -39,12 +44,12 @@
       margin: 0;
     }
     h1 {
-      font-size: clamp(28px, 3vw, 36px);
-      letter-spacing: -1.3px;
+      font-size: 30px;
+      letter-spacing: -1px;
       line-height: 1.2;
     }
     h2 {
-      font-size: 19px;
+      font-size: 17px;
       letter-spacing: -0.4px;
     }
     small,
@@ -92,10 +97,12 @@
       border: 1px solid var(--line);
       border-radius: 10px;
       padding: 11px 14px;
-      background: #19212b;
+      background: #172230;
     }
     button,
     a {
+      padding: 10px 15px;
+      border-radius: 9px;
       cursor: pointer;
       justify-content: center;
       text-decoration: none;
@@ -116,15 +123,16 @@
     }
     button:disabled {
       opacity: 0.6;
-      cursor: wait;
+      cursor: default;
     }
     .primary {
-      background: var(--mint);
-      color: #05281e;
+      background: linear-gradient(115deg, #66edc9, #39dfbd);
+      color: #042921;
+      box-shadow: 0 2px 12px #00dba215;
       border-color: transparent;
     }
     .primary:hover {
-      background: #93fadd;
+      background: #9dfada;
     }
     .flat {
       background: transparent;
@@ -181,25 +189,11 @@
       min-height: 110px;
       overflow-wrap: anywhere;
     }
-    .wrap {
-      width: min(1160px, 92%);
-      margin: auto;
-    }
-    nav {
-      border-bottom: 1px solid var(--line);
-      background: #0d1219;
-    }
-    nav > .row {
-      height: 74px;
-    }
     .brand {
       font-size: 20px;
       letter-spacing: -0.7px;
       font-weight: 720;
       gap: 10px;
-    }
-    nav .brand {
-      margin-right: auto;
     }
     .brand span {
       color: var(--mint);
@@ -215,61 +209,13 @@
         transform: translateY(7px);
       }
     }
-    .heading {
-      margin: 38px 0 24px;
-    }
+
     .card,
     dialog {
       background: var(--card);
       border: 1px solid var(--line);
-      border-radius: 18px;
+      border-radius: 16px;
       overflow: hidden;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: 1.65fr 1fr;
-      gap: 18px;
-    }
-    .hero,
-    .art {
-      position: relative;
-      isolation: isolate;
-      overflow: hidden;
-      background: radial-gradient(
-        ellipse at 87% 90%,
-        #115453,
-        #0d292e 48%,
-        #101b23 90%
-      );
-      border-color: #274244;
-    }
-    .hero {
-      padding: 26px 30px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      min-height: 246px;
-    }
-    .globe {
-      position: absolute;
-      width: 60%;
-      height: auto;
-      right: -6%;
-      top: -19%;
-      z-index: -1;
-      pointer-events: none;
-    }
-    .hero:after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(
-        90deg,
-        #101d25 0%,
-        #101d25ba 34%,
-        transparent 70%
-      );
-      z-index: -1;
     }
     .chip {
       display: inline-flex;
@@ -299,45 +245,6 @@
     .bad {
       color: var(--red);
     }
-    .hero .chip {
-      margin-bottom: 13px;
-    }
-    .hero h2 {
-      font-size: 22px;
-      overflow-wrap: anywhere;
-    }
-    .stats {
-      gap: 26px;
-      margin-top: 26px;
-    }
-    .stats > div + div {
-      border-left: 1px solid #ffffff25;
-      padding-left: 26px;
-    }
-    strong {
-      font-size: 32px;
-      line-height: 1.25;
-      letter-spacing: -1px;
-      display: block;
-      font-weight: 600;
-    }
-    .stats small {
-      color: #b4c9d2;
-      font-size: 13px;
-    }
-    .detail {
-      display: flex;
-      flex-direction: column;
-      padding: 0 24px;
-    }
-    .detail > .row {
-      flex: 1;
-      gap: 16px;
-      padding: 18px 0;
-    }
-    .detail > .row + div {
-      border-top: 1px solid var(--line);
-    }
     .ico,
     .avatar {
       width: 42px;
@@ -351,22 +258,6 @@
     .blue {
       color: #81bdff;
       background: #4d9dff1a;
-    }
-    #target {
-      font-size: 17px;
-      font-weight: 600;
-      overflow-wrap: anywhere;
-    }
-    #usage {
-      font-size: 25px;
-      letter-spacing: -0.7px;
-    }
-    .detail small {
-      margin: 0 0 5px;
-      font-size: 13px;
-    }
-    .accounts {
-      margin: 22px 0 18px;
     }
     .tools {
       padding: 21px 24px;
@@ -474,11 +365,6 @@
     .empty p {
       font-size: 13px;
     }
-    footer {
-      padding-bottom: 28px;
-      color: var(--muted);
-      font-size: 12px;
-    }
     dialog {
       padding: 0;
       color: inherit;
@@ -497,22 +383,6 @@
     .actions {
       justify-content: flex-end;
       margin-top: 24px;
-    }
-    .option {
-      width: 100%;
-      justify-content: start;
-      padding: 16px;
-      margin-top: 12px;
-      background: #161e28;
-      text-align: left;
-      white-space: normal;
-      gap: 14px;
-    }
-    .option small {
-      font-weight: 400;
-    }
-    .option svg:last-child {
-      margin-left: auto;
     }
     #toast {
       position: fixed;
@@ -550,18 +420,6 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-    }
-    .art .globe {
-      width: 120%;
-      right: -25%;
-      top: 18%;
-    }
-    .art:after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(transparent 62%, #091c24 99%);
-      z-index: -1;
     }
     .art .row {
       color: #b2e8de;
@@ -641,35 +499,9 @@
         transform: scale(1.7);
       }
     }
-    @media (max-width: 950px) {
-      .grid {
-        grid-template-columns: 1.25fr 1fr;
-      }
-      .globe {
-        width: 78%;
-        top: 0;
-        right: -20%;
-      }
-      .hero {
-        padding: 24px;
-      }
-      .accounts {
-        overflow: auto;
-      }
-      #auth {
-        padding: 36px;
-      }
-    }
     @media (max-width: 760px) {
-      .wrap {
-        width: 92%;
-      }
-      .split,
-      .grid {
+      .split {
         grid-template-columns: 1fr;
-      }
-      .grid {
-        gap: 12px;
       }
       .art {
         min-height: 114px;
@@ -678,20 +510,6 @@
       }
       .art .row {
         display: none;
-      }
-      .art .globe {
-        width: 68%;
-        top: -25%;
-        right: -17%;
-      }
-      .art:after,
-      .hero:after {
-        background: linear-gradient(
-          90deg,
-          #101d25 0%,
-          #101d25cc 44%,
-          transparent 80%
-        );
       }
       #login {
         padding: 16px;
@@ -702,84 +520,15 @@
       #auth {
         padding: 28px 22px;
       }
-      nav > .row {
-        height: 64px;
-        gap: 4px;
-      }
-      .brand {
-        font-size: 18px;
-      }
-      nav button span,
-      .heading button span {
-        display: none;
-      }
-      .heading {
-        margin: 25px 0 18px;
-      }
-      .heading p {
-        font-size: 12px;
-      }
-      .heading button {
-        padding: 11px;
-      }
-      .hero {
-        min-height: 218px;
-        padding: 20px;
-      }
-      .hero h2 {
-        font-size: 18px;
-      }
-      .globe {
-        width: 73%;
-        top: 0;
-        right: -15%;
-      }
-      .stats {
-        gap: 18px;
-      }
-      .stats > div + div {
-        padding-left: 18px;
-      }
-      strong {
-        font-size: 26px;
-      }
-      .detail {
-        padding: 0 18px;
-      }
-      .detail > .row {
-        padding: 14px 0;
-        gap: 12px;
-      }
-      .ico {
-        height: 36px;
-        width: 36px;
-      }
-      .detail small {
-        font-size: 12px;
-        margin: 0;
-      }
-      #usage,
-      #target {
-        font-size: 16px;
-      }
       .tools {
         display: grid;
         grid-template-columns: 1fr auto;
         padding: 16px;
         gap: 10px;
       }
-      .tools h2 {
-        order: -2;
-      }
-      .tools .primary {
-        order: -1;
-      }
       .search {
         width: auto;
         min-width: 0;
-      }
-      .accounts {
-        margin-top: 14px;
       }
       table,
       tbody {
@@ -846,10 +595,6 @@
       progress {
         max-width: 100%;
       }
-      footer {
-        flex-wrap: wrap;
-        font-size: 11px;
-      }
       #form {
         padding: 18px;
       }
@@ -873,18 +618,12 @@
       background: var(--card);
       padding: 10px 0 12px;
     }
-    .dialogHeader .row {
-      margin: 0 -8px 8px;
-    }
     .dialogHeader h2 {
       outline: 0;
       overflow-wrap: anywhere;
     }
     #form {
       padding-top: 0;
-    }
-    .return {
-      color: var(--mint);
     }
     .actionTitle {
       text-align: right;
@@ -917,7 +656,7 @@
       background: #ff9399;
       color: #330a11;
     }
-    @media (min-width: 761px) and (max-width: 1060px) {
+    @media (min-width: 761px) and (max-width: 1350px) {
       td,
       th {
         padding-inline: 7px;
@@ -955,66 +694,6 @@
         border: 1px solid var(--line);
       }
     }
-    #sync {
-      color: var(--mint);
-      padding: 5px;
-      margin-left: -5px;
-    }
-    #sync.failed {
-      color: var(--red);
-    }
-    #sync.failed #cycle {
-      visibility: hidden;
-    }
-    #cycle {
-      animation: countdown 4s linear forwards;
-    }
-    @keyframes countdown {
-      from {
-        stroke-dashoffset: 100;
-      }
-      to {
-        stroke-dashoffset: 0;
-      }
-    }
-    textarea[name="link"] {
-      min-height: 145px;
-      font: 13px/1.5 monospace;
-      word-break: break-all;
-    }
-    dialog:has(#network) {
-      width: min(590px, 94%);
-    }
-    #entries {
-      counter-reset: entry;
-    }
-    #entries fieldset {
-      margin: 16px 0;
-      padding: 16px;
-      background: #0d131b;
-      border: 1px solid #293541;
-      border-radius: 12px;
-      counter-increment: entry;
-    }
-    #entries strong:before {
-      content: counter(entry, decimal-leading-zero);
-      color: var(--mint);
-    }
-    #entries .pair {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-    }
-    #entries label {
-      min-width: 0;
-      margin-top: 10px;
-    }
-    #entries textarea {
-      min-height: 84px;
-    }
-    #addEntry {
-      color: var(--mint);
-    }
     .member {
       display: flex;
       align-items: center;
@@ -1029,6 +708,846 @@
     .quick,
     .actions {
       flex-wrap: wrap;
+    }
+    .primary:disabled {
+      background: #263945;
+      color: #adbec9;
+      box-shadow: none;
+    }
+    .mobile,
+    #shade {
+      display: none;
+    }
+    #rail {
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: var(--rail);
+      background: #0d141e;
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      padding: 0 16px;
+      z-index: 10;
+      overflow: auto;
+    }
+    #rail > .row:first-child {
+      min-height: 84px;
+      padding: 0 9px;
+    }
+    .brand {
+      font-size: 19px;
+      gap: 8px;
+      letter-spacing: -0.65px;
+    }
+    .brand svg {
+      width: 32px;
+    }
+    #pages {
+      flex: 1;
+      padding-bottom: 24px;
+    }
+    #pages small {
+      margin: 28px 14px 10px;
+      text-transform: uppercase;
+      letter-spacing: 1.55px;
+      font-weight: 650;
+      font-size: 10px;
+      color: #778aa2;
+    }
+    #pages small:first-child {
+      margin-top: 16px;
+    }
+    #pages a {
+      background: transparent;
+      justify-content: start;
+      padding: 12px 14px;
+      border: 1px solid transparent;
+      color: #a6b6ca;
+      font-weight: 500;
+      gap: 13px;
+      font-size: 14px;
+      margin: 3px 0;
+    }
+    #pages a:hover {
+      background: #ffffff08;
+      color: white;
+    }
+    #pages a[aria-current] {
+      background: linear-gradient(110deg, #133a39, #112a2e);
+      border-color: #214642;
+      color: var(--mint);
+      font-weight: 600;
+    }
+    #pages a[aria-current]:after {
+      content: "";
+      margin-left: auto;
+      background: currentColor;
+      border-radius: 50%;
+      width: 5px;
+      height: 5px;
+      box-shadow: 0 0 9px #61ecc5;
+    }
+    .account {
+      padding: 20px 4px;
+      border-top: 1px solid var(--line);
+      font-size: 14px;
+      font-weight: 600;
+      gap: 11px;
+    }
+    .account small {
+      margin: 0;
+      font-weight: 400;
+    }
+    .account .avatar {
+      background: #183234;
+      color: var(--mint);
+      width: 38px;
+      height: 38px;
+    }
+    main {
+      margin-left: var(--rail);
+    }
+    header {
+      height: 66px;
+      padding: 0 var(--pad);
+      border-bottom: 1px solid var(--line);
+      font-size: 13px;
+      background: #0c131dc7;
+    }
+    .crumb,
+    .crumb b {
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .crumb b {
+      color: #dbe4f3;
+    }
+    .crumb i:nth-of-type(2) svg {
+      width: 14px;
+      color: #60758b;
+    }
+    #sync {
+      font-weight: 400;
+      font-size: 12px;
+      gap: 12px;
+    }
+    #sync i {
+      color: var(--mint);
+    }
+    #sync.failed,
+    #sync.failed i {
+      color: var(--red);
+    }
+    .workspace {
+      max-width: 1460px;
+      margin: auto;
+      padding: 30px var(--pad) 44px;
+    }
+    .heading {
+      margin: 0 0 24px;
+      min-height: 40px;
+    }
+    #warn:not(:empty) {
+      margin-bottom: 20px;
+    }
+    #overview,
+    .metrics,
+    .panels {
+      display: grid;
+      gap: var(--gap);
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .gateway {
+      position: relative;
+      isolation: isolate;
+      padding: 30px 32px;
+      background: linear-gradient(110deg, #112433, #0a2531);
+      border-color: #235052;
+      min-height: 205px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: start;
+    }
+    #landscape {
+      position: absolute;
+      inset: 0 0 0 auto;
+      width: min(87%, 824px);
+      z-index: -1;
+      mask-image: linear-gradient(90deg, transparent, #000 38%);
+    }
+    .gateway:after {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        90deg,
+        #102532 1%,
+        #102631cf 26%,
+        transparent 62%
+      );
+      content: "";
+      z-index: -1;
+    }
+    .gateway h2 {
+      font-size: clamp(25px, 2.4vw, 36px);
+      letter-spacing: -1px;
+      margin: 12px 0 16px;
+      max-width: 58%;
+      overflow-wrap: anywhere;
+      line-height: 1.28;
+    }
+    .gateway .chip {
+      padding: 4px 13px;
+      border: 1px solid #65ffcc24;
+    }
+    .protocol {
+      font-size: 13px;
+      color: #c0d2df;
+    }
+    .protocol svg {
+      width: 16px;
+      color: #7be8d5;
+    }
+    .protocol span {
+      width: 1px;
+      height: 14px;
+      background: #a0cad242;
+      margin: 0 7px;
+    }
+    .metrics {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .metric {
+      display: flex;
+      padding: 22px 24px;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .metric .row {
+      font-size: 13px;
+      font-weight: 500;
+      color: #b1c0d1;
+    }
+    .metric .row i {
+      color: #b19aff;
+    }
+    .metric:nth-child(2) i {
+      color: var(--mint);
+    }
+    .metric:last-child i {
+      color: #79baff;
+    }
+    .metric strong {
+      display: block;
+      font-size: clamp(23px, 2vw, 31px);
+      letter-spacing: -0.85px;
+      line-height: 1.18;
+      margin-top: 12px;
+      font-weight: 600;
+    }
+    .faces {
+      display: flex;
+      padding-left: 9px;
+    }
+    .faces .avatar {
+      margin-left: -9px;
+      border: 2px solid var(--card);
+      width: 34px;
+      height: 34px;
+      font-size: 11px;
+    }
+    .avatar {
+      background: #26364b;
+      color: #b5c5df;
+    }
+    .purple {
+      background: #312a51;
+      color: #cbbeff;
+    }
+    .sea {
+      background: #143c3c;
+      color: #87f4db;
+    }
+    .gold {
+      background: #423327;
+      color: #ffca88;
+    }
+    .blue {
+      background: #1b3555;
+      color: #8fbfff;
+    }
+    .rose {
+      background: #482a40;
+      color: #f8adce;
+    }
+    .meter {
+      width: 58px;
+      color: var(--mint);
+    }
+    .meter circle {
+      fill: none;
+      stroke: #263540;
+      stroke-width: 4;
+    }
+    #portion {
+      stroke: currentColor;
+      stroke-linecap: round;
+      transform: rotate(-90deg);
+      transform-origin: center;
+    }
+    .meter text {
+      fill: currentColor;
+      font: 600 11px system-ui;
+    }
+    #bars {
+      height: 48px;
+      display: flex;
+      gap: 4px;
+      align-items: end;
+      justify-content: flex-end;
+      min-width: 0;
+    }
+    #bars span {
+      background: linear-gradient(#7ccfff, #3572cc);
+      width: 6px;
+      border-radius: 3px 3px 1px 1px;
+      min-width: 1px;
+      flex-shrink: 1;
+    }
+    .panels {
+      grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    }
+    .panelHead {
+      padding: 0 23px;
+      border-bottom: 1px solid var(--line);
+      min-height: 62px;
+      display: flex;
+      align-items: center;
+    }
+    .panelHead a {
+      color: var(--mint);
+      font-size: 12px;
+      padding: 6px 0;
+    }
+    .panelHead a:hover {
+      background: none;
+      color: white;
+    }
+    .panelHead svg {
+      width: 15px;
+    }
+    .recentUser,
+    .links a {
+      background: transparent;
+      width: 100%;
+      border: 0;
+      border-radius: 0;
+      text-align: left;
+      gap: 13px;
+      font-size: 13px;
+    }
+    .recentUser {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) 100px 132px;
+      padding: 0 23px;
+      min-height: 60px;
+    }
+    .recentUser .chip {
+      justify-self: start;
+    }
+    .recentUser b,
+    .links b {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 550;
+      display: block;
+    }
+    .recentUser time {
+      color: var(--muted);
+      font-size: 12px;
+      text-align: right;
+      font-weight: 400;
+    }
+    .recentUser + .recentUser,
+    .links a + a {
+      border-top: 1px solid #ffffff0d;
+    }
+    .recentUser:hover,
+    .links a:hover,
+    .metric[href]:hover {
+      background: #172534;
+    }
+    .links a {
+      padding: 12px 22px;
+      min-height: 80px;
+      color: #edf4ff;
+    }
+    .links small {
+      margin: 0 0 4px;
+      font-weight: 400;
+    }
+    .links a > i:last-child {
+      color: #7a8ea4;
+    }
+    .links a:nth-child(2) .ico {
+      background: #174241;
+      color: #65edd1;
+    }
+    .links a:last-child .ico {
+      background: #152c4b;
+      color: #75bcff;
+    }
+    .ico {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+    }
+    #toast {
+      z-index: 20;
+      max-width: 90vw;
+    }
+    .dialogHeader {
+      padding: 18px 0 8px;
+    }
+    .art {
+      position: relative;
+      background: linear-gradient(#101e2b, #0d2832);
+      isolation: isolate;
+      overflow: hidden;
+    }
+    .artwork {
+      position: absolute;
+      top: 15%;
+      bottom: 13%;
+      width: 100%;
+      left: 0;
+      z-index: -1;
+      mask-image: linear-gradient(
+        transparent,
+        black 17%,
+        black 83%,
+        transparent
+      );
+    }
+    .artwork svg {
+      width: 100%;
+    }
+    .sheet {
+      overflow: visible;
+    }
+    .intro,
+    .save {
+      padding: 23px 26px;
+      gap: 18px;
+    }
+    .intro {
+      border-bottom: 1px solid var(--line);
+    }
+    .intro p,
+    .save p {
+      font-size: 13px;
+    }
+    #entries,
+    .fields {
+      padding: 24px 26px;
+      min-width: 0;
+    }
+    .fields,
+    #editor:is([data-section="dns"], [data-section="profile"]) #entries {
+      max-width: 680px;
+    }
+    .fields label:first-child,
+    #entries label:first-child {
+      margin-top: 0;
+    }
+    #preview {
+      color: var(--mint);
+    }
+    #addEntry {
+      color: var(--mint);
+      border-color: #28554e;
+      background: #143332;
+    }
+    #addEntry:hover {
+      background: #1f4943;
+    }
+    .save {
+      border-top: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      bottom: 0;
+      background: #111924f7;
+      border-radius: 0 0 16px 16px;
+      z-index: 2;
+      padding-block: 17px;
+    }
+    .save p {
+      margin: 0;
+    }
+    #editor:is([data-section="outbounds"], [data-section="inbounds"]) #entries {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr));
+      gap: 18px;
+    }
+    #entries fieldset {
+      padding: 19px;
+      border: 1px solid #2a3848;
+      background: #0d1520;
+      border-radius: 13px;
+    }
+    #entries fieldset b {
+      overflow-wrap: anywhere;
+    }
+    #entries .secret input {
+      padding-right: 44px;
+    }
+    #entries [title="Remove"]:hover {
+      color: var(--red);
+    }
+    #entries label {
+      min-width: 0;
+    }
+    #entries .ico {
+      color: var(--mint);
+      background: #163334;
+    }
+    #editor[data-section="rules"] #entries {
+      counter-reset: rule;
+    }
+    #editor[data-section="rules"] #entries:empty:after {
+      display: block;
+      content: "No rules yet. All traffic follows the default route unless DNS has its own outbound.";
+      text-align: center;
+      padding: 54px 0;
+      color: var(--muted);
+    }
+    #editor[data-section="rules"] fieldset {
+      counter-increment: rule;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    #entries fieldset + fieldset {
+      margin-top: 0;
+    }
+    .order,
+    .dest {
+      grid-column: 1/-1;
+    }
+    .order b {
+      margin-right: auto;
+      font-size: 13px;
+      color: var(--mint);
+    }
+    .order b:before {
+      content: "Rule " counter(rule, decimal-leading-zero);
+    }
+    #editor[data-section="rules"] fieldset + fieldset {
+      margin-top: 16px;
+    }
+    #editor[data-section="rules"] label {
+      margin: 0;
+    }
+    .filename {
+      color: var(--muted);
+    }
+    .filename input {
+      color: white;
+    }
+    .accounts {
+      overflow: auto;
+    }
+    @media (min-width: 1351px) {
+      .quick {
+        flex-wrap: nowrap;
+      }
+    }
+    @media (max-width: 1150px) {
+      :root {
+        --rail: 207px;
+        --gap: 15px;
+        --pad: 22px;
+      }
+      #rail {
+        padding-inline: 10px;
+      }
+      .metric {
+        padding: 18px;
+      }
+      .faces .avatar:nth-child(2),
+      .faces .avatar:nth-child(3) {
+        display: none;
+      }
+      .recentUser {
+        padding: 0 16px;
+        gap: 8px;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+      }
+      .recentUser time {
+        grid-row: 2;
+        grid-column: 2/4;
+        text-align: left;
+        margin-top: -10px;
+        margin-bottom: 6px;
+      }
+      .recentUser .avatar {
+        grid-row: 1/3;
+      }
+      .panels {
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      }
+      .links a {
+        padding: 12px 16px;
+      }
+      #landscape {
+        width: 100%;
+      }
+    }
+    @media (max-width: 900px) {
+      :root {
+        --rail: 245px;
+      }
+      main {
+        margin: 0;
+      }
+      .mobile {
+        display: flex;
+      }
+      #rail {
+        visibility: hidden;
+        transform: translateX(-100%);
+        transition:
+          transform 0.2s,
+          visibility 0.2s;
+      }
+      #rail.open {
+        visibility: visible;
+        transform: none;
+      }
+      #shade {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: #02050bcc;
+        z-index: 9;
+      }
+      body:has(#rail.open) {
+        overflow: hidden;
+      }
+      .crumb > i:first-child {
+        display: none;
+      }
+    }
+    @media (max-width: 760px) {
+      :root {
+        --pad: 16px;
+        --gap: 14px;
+      }
+      header {
+        height: 54px;
+        gap: 5px;
+      }
+      #toggle {
+        margin-left: -9px;
+      }
+      #sync {
+        padding: 6px;
+      }
+      #updated {
+        font-size: 11px;
+      }
+      .workspace {
+        padding-block: 20px;
+      }
+      h1 {
+        font-size: 25px;
+      }
+      .heading {
+        margin: 0 0 16px;
+      }
+      .heading button {
+        padding: 9px 10px;
+      }
+      #shortcuts button:first-child span {
+        display: none;
+      }
+      .metric {
+        padding: 15px;
+        min-height: 94px;
+      }
+      .gateway {
+        padding: 22px;
+        min-height: 165px;
+      }
+      .metrics {
+        gap: 10px;
+      }
+      .panels {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .recentUser {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 3px 10px;
+        padding-block: 9px;
+      }
+      .recentUser time {
+        margin: 0;
+      }
+      .recentUser .chip {
+        grid-row: 1/3;
+        grid-column: 3;
+      }
+      .recentUser time {
+        grid-column: 2;
+      }
+      .panelHead {
+        min-height: 55px;
+        padding: 0 16px;
+      }
+      .panelHead h2,
+      .tools h2 {
+        font-size: 16px;
+      }
+      .tools h2 {
+        grid-column: 1/-1;
+      }
+      .sheet .intro,
+      .save {
+        flex-wrap: wrap;
+        padding: 16px;
+        gap: 12px;
+      }
+      #entries,
+      .fields {
+        padding: 16px;
+      }
+      #entries fieldset {
+        padding: 14px;
+      }
+      #editor[data-section="rules"] fieldset {
+        grid-template-columns: 1fr;
+      }
+      .artwork {
+        inset: 0 0 0 auto;
+        width: 36%;
+        height: 100%;
+        mask-image: linear-gradient(90deg, transparent, black 25%);
+      }
+      .artwork svg {
+        opacity: 0.8;
+      }
+    }
+    @media (max-width: 670px) {
+      .metrics {
+        grid-template-columns: 1fr 1fr;
+      }
+      .metric:last-child {
+        grid-column: 1/-1;
+      }
+      .meter {
+        width: 42px;
+      }
+      .metric .row {
+        font-size: 12px;
+        gap: 6px;
+      }
+      .metric .row svg {
+        width: 15px;
+      }
+      .metric strong {
+        font-size: 23px;
+      }
+      #bars span {
+        width: 9px;
+      }
+      .faces {
+        display: none;
+      }
+      #landscape {
+        width: 100%;
+        mask-image: none;
+      }
+      #landscape svg {
+        width: 520px;
+        position: absolute;
+        right: -74px;
+        height: 100%;
+        bottom: 0;
+      }
+      .gateway {
+        padding: 18px;
+        min-height: 154px;
+      }
+      .gateway h2 {
+        font-size: 21px;
+        max-width: 67%;
+        margin-block: 12px;
+      }
+      .gateway:after {
+        background: linear-gradient(
+          90deg,
+          #112433 5%,
+          #112433b8 45%,
+          transparent 72%
+        );
+      }
+      .protocol {
+        font-size: 11px;
+        gap: 5px;
+      }
+      .protocol span {
+        margin-inline: 3px;
+      }
+      .crumb b,
+      .crumb i {
+        display: none;
+      }
+    }
+    @media (max-width: 450px) {
+      #landscape svg {
+        right: -92px;
+        width: 475px;
+        height: 100%;
+      }
+      .gateway h2 {
+        max-width: 65%;
+        font-size: 19px;
+      }
+      .metric {
+        padding: 12px;
+      }
+      .metric:nth-child(2) {
+        position: relative;
+      }
+      .meter {
+        position: absolute;
+        right: 11px;
+        bottom: 12px;
+        width: 36px;
+      }
+      #bars span {
+        width: 6px;
+      }
+      #shortcuts {
+        gap: 6px;
+      }
+      #shortcuts button {
+        font-size: 12px;
+        gap: 4px;
+      }
+      #shortcuts button svg {
+        width: 16px;
+      }
+      #updated {
+        font-size: 10px;
+      }
+      #entries,
+      .fields {
+        padding: 13px;
+      }
     }
   </style>
   <body>
@@ -1072,152 +1591,201 @@
       </div>
     </div>
     <div hidden id="main">
-      <nav>
-        <div class="wrap row">
+      <div id="shade" hidden onclick="drawer(false)"></div>
+      <aside id="rail">
+        <div class="row between">
           <div class="brand"></div>
           <button
-            onclick="navigate(preferences)"
-            class="flat"
-            aria-label="Settings"
-          >
-            <i data-icon="settings"></i><span>Settings</span>
-          </button>
-          <button onclick="logout(this)" class="flat" aria-label="Sign out">
-            <i data-icon="exit"></i><span>Sign out</span>
-          </button>
+            class="flat mobile"
+            data-icon="close"
+            aria-label="Close navigation"
+            onclick="drawer(false)"
+          ></button>
         </div>
-      </nav>
-      <main class="wrap">
-        <div class="row between heading">
-          <div>
-            <h1>Overview</h1>
-            <p>Gateway activity and user access</p>
-          </div>
+        <nav id="pages" aria-label="Main"></nav>
+        <div class="account row">
+          <span class="avatar" data-icon="person"></span>
+          <div class="grow">Admin<small>Administrator</small></div>
           <button
-            onclick="navigate(downloadProfile)"
-            aria-label="Download profile"
-          >
-            <i data-icon="download"></i><span>Download profile</span>
-          </button>
-        </div>
-        <p class="bad" id="warn" role="alert"></p>
-        <div class="grid">
-          <section class="hero card">
-            <div>
-              <span class="chip" id="status"></span>
-              <h2 id="domain"></h2>
-              <small>OpenVPN · TCP 8443</small>
-            </div>
-            <div class="row stats">
-              <div><strong id="active"></strong><small>Connected</small></div>
-              <div><strong id="total"></strong><small>Total users</small></div>
-            </div>
-          </section>
-          <section class="card detail">
-            <div class="row">
-              <div class="ico" data-icon="activity"></div>
-              <div>
-                <small>Total traffic</small><strong id="usage"></strong>
-              </div>
-            </div>
-            <div class="row">
-              <div class="ico blue" data-icon="route"></div>
-              <div class="grow">
-                <small>VLESS outbound</small>
-                <div id="target"></div>
-              </div>
-              <button
-                class="flat"
-                aria-label="Connection settings"
-                data-icon="arrow"
-                onclick="navigate(settings)"
-              ></button>
-            </div>
-          </section>
-        </div>
-        <section class="card accounts">
-          <div class="row tools">
-            <h2>Users</h2>
-            <div class="search">
-              <i data-icon="search"></i
-              ><input
-                id="search"
-                type="search"
-                placeholder="Search users"
-                aria-label="Search users"
-                oninput="render()"
-              />
-            </div>
-            <select
-              id="filter"
-              aria-label="Filter by status"
-              onchange="render()"
-            >
-              <option value="">All statuses</option>
-              <option>Online</option>
-              <option>Offline</option>
-              <option>Expired</option>
-              <option>Quota reached</option>
-              <option>Suspended</option>
-            </select>
-            <button class="primary" onclick="navigate(edit)">
-              <i data-icon="plus"></i>Add user
-            </button>
-          </div>
-          <table id="table">
-            <thead>
-              <tr>
-                <th>User</th>
-                <th>Status</th>
-                <th>Data usage</th>
-                <th>Expiry</th>
-                <th>Last connection</th>
-                <th class="actionTitle">Actions</th>
-              </tr>
-            </thead>
-            <tbody id="rows"></tbody>
-          </table>
-          <div id="empty" class="empty" hidden>
-            <div class="ico" data-icon="users"></div>
-            <h2 id="emptyTitle"></h2>
-            <p id="emptyText"></p>
-          </div>
-        </section>
-        <footer class="row between">
-          <button
-            type="button"
+            onclick="logout(this)"
             class="flat"
+            data-icon="exit"
+            title="Sign out"
+            aria-label="Sign out"
+          ></button>
+        </div>
+      </aside>
+      <main>
+        <header class="row">
+          <button
+            class="mobile flat"
+            id="toggle"
+            aria-expanded="false"
+            aria-controls="rail"
+            aria-label="Open navigation"
+            data-icon="menu"
+            onclick="drawer(true)"
+          ></button>
+          <div class="row crumb">
+            <i data-icon="panel"></i><span id="group"></span
+            ><i data-icon="chevron"></i><b id="crumb"></b>
+          </div>
+          <div class="grow"></div>
+          <button
             id="sync"
+            class="flat"
             onclick="refresh()"
             aria-label="Refresh dashboard"
           >
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-              <circle
-                cx="12"
-                cy="12"
-                r="9"
-                stroke="currentColor"
-                opacity=".18"
-                stroke-width="2"
-                fill="none"
-              />
-              <circle
-                id="cycle"
-                cx="12"
-                cy="12"
-                r="9"
-                transform="rotate(-90 12 12)"
-                stroke="currentColor"
-                pathLength="100"
-                stroke-dasharray="100"
-                stroke-linecap="round"
-                stroke-width="2"
-                fill="none"
-              />
-              <circle cx="12" cy="12" r="3" fill="currentColor" />
-            </svg>
+            <span id="updated"></span><i data-icon="reset"></i>
           </button>
-        </footer>
+        </header>
+        <div class="workspace">
+          <div class="heading row between">
+            <h1 id="pageName" tabindex="-1"></h1>
+            <div class="row" id="shortcuts">
+              <button onclick="downloadProfile()" aria-label="Download profile">
+                <i data-icon="download"></i><span>Download profile</span>
+              </button>
+              <button class="primary" onclick="edit()">
+                <i data-icon="plus"></i>Add user
+              </button>
+            </div>
+          </div>
+          <p class="bad" id="warn" role="alert"></p>
+          <section id="overview">
+            <section class="gateway card">
+              <div id="landscape" aria-hidden="true"></div>
+              <span class="chip" id="status"></span>
+              <h2 id="domain"></h2>
+              <div class="row protocol">
+                <i data-icon="shield"></i>OpenVPN<span></span
+                ><i data-icon="server"></i>TCP 8443
+              </div>
+            </section>
+            <div class="metrics">
+              <a href="#users" class="card metric">
+                <div>
+                  <div class="row"><i data-icon="users"></i>Total users</div>
+                  <strong id="total"></strong>
+                </div>
+                <div class="faces" id="faces" aria-hidden="true"></div>
+              </a>
+              <a href="#users" id="onlineLink" class="card metric">
+                <div>
+                  <div class="row"><i data-icon="activity"></i>Connected</div>
+                  <strong id="active"></strong>
+                </div>
+                <svg class="meter" viewBox="0 0 56 56" aria-hidden="true">
+                  <circle cx="28" cy="28" r="23" />
+                  <circle
+                    id="portion"
+                    pathLength="100"
+                    cx="28"
+                    cy="28"
+                    r="23"
+                  />
+                  <text id="percent" x="28" y="32" text-anchor="middle"></text>
+                </svg>
+              </a>
+              <div class="card metric">
+                <div>
+                  <div class="row">
+                    <i data-icon="transfer"></i>Total traffic
+                  </div>
+                  <strong id="usage"></strong>
+                </div>
+                <div
+                  id="bars"
+                  aria-label="Traffic by user, up to ten largest totals"
+                ></div>
+              </div>
+            </div>
+            <div class="panels">
+              <section class="card">
+                <div class="panelHead row between">
+                  <h2>Recent connections</h2>
+                  <a href="#users" class="flat"
+                    >View users <i data-icon="arrow"></i
+                  ></a>
+                </div>
+                <div id="recent"></div>
+              </section>
+              <section class="card">
+                <div class="panelHead"><h2>Network</h2></div>
+                <div class="links">
+                  <a href="#inbounds"
+                    ><i class="ico" data-icon="incoming"></i>
+                    <div class="grow">
+                      <small>Inbounds</small><b id="listeners"></b>
+                    </div>
+                    <i data-icon="chevron"></i
+                  ></a>
+                  <a href="#outbounds"
+                    ><i class="ico" data-icon="outgoing"></i>
+                    <div class="grow">
+                      <small>Default outbound</small><b id="target"></b>
+                    </div>
+                    <i data-icon="chevron"></i
+                  ></a>
+                  <a href="#dns"
+                    ><i class="ico" data-icon="globe"></i>
+                    <div class="grow">
+                      <small>DNS servers</small><b id="resolvers"></b>
+                    </div>
+                    <i data-icon="chevron"></i
+                  ></a>
+                </div>
+              </section>
+            </div>
+          </section>
+          <section class="card accounts" id="accounts" hidden>
+            <div class="row tools">
+              <h2>User directory</h2>
+              <div class="search">
+                <i data-icon="search"></i
+                ><input
+                  id="search"
+                  type="search"
+                  placeholder="Search users"
+                  aria-label="Search users"
+                  oninput="render()"
+                />
+              </div>
+              <select
+                id="filter"
+                aria-label="Filter by status"
+                onchange="render()"
+              >
+                <option value="">All statuses</option>
+                <option>Online</option>
+                <option>Offline</option>
+                <option>Expired</option>
+                <option>Quota reached</option>
+                <option>Suspended</option>
+              </select>
+            </div>
+            <table id="table">
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Status</th>
+                  <th>Data usage</th>
+                  <th>Expiry</th>
+                  <th>Last connection</th>
+                  <th class="actionTitle">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+            <div id="empty" class="empty" hidden>
+              <div class="ico" data-icon="users"></div>
+              <h2 id="emptyTitle"></h2>
+              <p id="emptyText"></p>
+            </div>
+          </section>
+          <form id="editor" hidden></form>
+        </div>
       </main>
     </div>
     <dialog id="modal" aria-labelledby="title"><form id="form"></form></dialog>
@@ -1225,6 +1793,24 @@
     <script>
       const $ = (id) => document.getElementById(id);
       const shapes = {
+        link: "M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2",
+        dashboard: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+        globe:
+          "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M3 12h18 M12 3q-8 9 0 18 8-9 0-18Z",
+        panel: "M4 3h16q1 0 1 1v16q0 1-1 1H4q-1 0-1-1V4q0-1 1-1ZM9 3v18",
+        menu: "M3 6h18M3 12h18M3 18h18",
+        chevron: "M9 6l6 6-6 6",
+        up: "M12 20V4m-6 6 6-6 6 6",
+        down: "M12 4v16m6-6-6 6-6-6",
+        file: "M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6 M9 17h4",
+        person: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M5 21a7 6 0 0 1 14 0",
+        incoming: "M20 14v5q0 2-2 2H5q-2 0-2-2V6q0-2 2-2h5 M21 3 10 14m0-7v7h7",
+        outgoing:
+          "M20 14v5q0 2-2 2H5q-2 0-2-2V6q0-2 2-2h5 M10 14 21 3m-7 0h7v7",
+        shield: "M12 2 4 5v6q0 7 8 11 8-4 8-11V5z M9 12l2 2 4-5",
+        server: "M3 4h18v6H3z M3 14h18v6H3z M6 7h1M6 17h1",
+        transfer: "M7 20V4L3 8m4-4 4 4M17 4v16l4-4m-4 4-4-4",
+
         lock: "M5 10h14v11H5z M8 10V7a4 4 0 018 0v3 M12 14v3",
         eye: "M2 12Q12 -3 22 12Q12 27 2 12Z M15 12a3 3 0 11-6 0 3 3 0 016 0",
         back: "M20 12H4m7-7-7 7 7 7",
@@ -1266,58 +1852,83 @@
             (el.innerHTML =
               icon("logo") + "<div>Vanessa<span>VPN</span></div>"),
         );
-      function globe(id) {
-        const range = (n, fn) =>
+      function landscape(id) {
+        const repeat = (n, fn) =>
           Array.from({ length: n }, (_, i) => fn(i)).join("");
-        return `<svg class="globe" aria-hidden="true" viewBox="-250 -250 500 500">
- <defs>
- <radialGradient id="o${id}" cx="66%" cy="28%" r="74%"><stop stop-color="#298b83"/><stop offset=".58" stop-color="#105052"/><stop offset="1" stop-color="#0b1a25"/></radialGradient>
- <radialGradient id="b${id}"><stop stop-color="#88ffda" stop-opacity=".6"/><stop offset="1" stop-color="#39eec4" stop-opacity="0"/></radialGradient>
- </defs>
- <g transform="rotate(-24)">
- <ellipse rx="228" ry="78" fill="none" stroke="#7cf9d5" stroke-dasharray="3 7" opacity=".6"/>
- <circle r="174" fill="url(#o${id})" stroke="#75fada" stroke-width="1"/>
- <g fill="none" stroke="#88ffed" stroke-width=".7" opacity=".42">
- ${range(15, (i) => '<ellipse rx="' + (174 * Math.sin((i * Math.PI) / 30)).toFixed(2) + '" ry="174"/>')}
- ${range(29, (i) => {
-   let a = ((i - 14) * Math.PI) / 30,
-     x = 174 * Math.cos(a),
-     y = 174 * Math.sin(a);
-   return (
-     '<path d="M' +
-     -x +
-     " " +
-     y +
-     " Q0 " +
-     (y + 28 * Math.cos(a) ** 2) +
-     " " +
-     x +
-     " " +
-     y +
-     '"/>'
-   );
- })}
- </g>
- <path d="M-228 0a228 78 0 0 0 456 0" fill="none" stroke="#8fffe4" stroke-width="1.3"/>
- <path d="M-122 16 Q-32 -230 92 -60 Q165 -54 124 76 Q40 -17 -122 16" stroke="#98ffe2" stroke-width="1.5" fill="none"/>
- ${[
-   [-122, 16],
-   [92, -60],
-   [124, 76],
-   [15, 78],
-   [-211, 30],
- ]
-   .map(
-     ([x, y], i) =>
-       `<g transform="translate(${x} ${y})"><circle r="25" fill="url(#b${id})"/><circle class="beacon" style="animation-delay:-${i * 0.6}s" r="8" fill="none" stroke="#a9ffe8"/><circle r="3.6" fill="white"/></g>`,
-   )
-   .join("")}
- </g></svg>`;
+        const ref = (name) => "url(#" + id + name + ")";
+        function ridge(x, t) {
+          return (
+            125 +
+            105 * t +
+            26 * Math.sin(x / 110 + t * 3) +
+            15 * Math.cos(x / 53 - t * 5) -
+            65 * Math.exp(-(((x - 345 - 92 * t) / 85) ** 2)) -
+            66 * Math.exp(-(((x - 770 + 42 * t) / 80) ** 2))
+          );
+        }
+        const lines = repeat(38, (i) => {
+          const t = i / 37;
+          const points = repeat(
+            126,
+            (j) => `${j * 7},${ridge(j * 7, t).toFixed(1)} `,
+          );
+          return `<polyline points="${points}" opacity="${0.23 + 0.46 * (1 - t)}"/>`;
+        });
+        const cross = repeat(112, (i) => {
+          const points = repeat(38, (j) => {
+            const t = j / 37,
+              x = i * 8 + (i - 56) * t * 1.6;
+            return `${x.toFixed(1)},${ridge(x, t).toFixed(1)} `;
+          });
+          return `<polyline points="${points}" opacity=".28"/>`;
+        });
+        return `<svg viewBox="${id === "login" ? "424 0 320 240" : "0 0 840 240"}" width="100%" height="100%" preserveAspectRatio="${id === "login" ? "xMid" : "xMax"}YMid slice" aria-hidden="true">
+   <defs>
+    <linearGradient id="${id}sky" x2="0" y2="1"><stop stop-color="#0b1c2a"/><stop offset="1" stop-color="#0b3541"/></linearGradient>
+    <radialGradient id="${id}halo"><stop stop-color="#22ffd0" stop-opacity=".42"/><stop offset="1" stop-color="#09ded0" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${id}wire"><stop stop-color="#3990f8"/><stop offset=".46" stop-color="#26d6d3"/><stop offset=".76" stop-color="#6fffd4"/><stop offset="1" stop-color="#28b7db"/></linearGradient>
+    <linearGradient id="${id}glass" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#73ffdb"/><stop offset=".32" stop-color="#22b6a4"/><stop offset=".65" stop-color="#095764"/><stop offset="1" stop-color="#06bc9d"/></linearGradient>
+    <linearGradient id="${id}edge" x2=".8" y2="1"><stop stop-color="#ddfffd"/><stop offset=".53" stop-color="#6bfbd0"/><stop offset="1" stop-color="#18e5d6"/></linearGradient>
+    <path id="${id}shield" d="M0 -68Q27 -53 58 -48V-8Q56 39 0 70Q-56 39 -58 -8V-48Q-27 -53 0 -68Z"/>
+   </defs>
+   <path fill="${ref("sky")}" d="M0 0h840v240H0z"/>
+   <ellipse cx="588" cy="117" rx="283" ry="206" fill="${ref("halo")}"/>
+   ${repeat(99, (i) => `<circle cx="${(i * 137) % 839}" cy="${(i * i * 23) % 235}" r="${0.4 + (i % 4) * 0.25}" fill="#b9fff6" opacity="${0.15 + (i % 7) * 0.1}"/>`)}
+   <g stroke="${ref("wire")}" stroke-width=".75" fill="none">${lines}${cross}</g>
+   <g fill="none" stroke="#7cf9ee">
+    <path d="M225 142Q418 -54 584 109Q720 -21 821 110" stroke-dasharray="3 6" opacity=".7"/>
+    <ellipse cx="584" cy="198" rx="108" ry="16" opacity=".45"/>
+    <ellipse cx="584" cy="198" rx="80" ry="11" opacity=".78"/>
+   </g>
+   <ellipse cx="584" cy="198" rx="97" ry="15" fill="${ref("halo")}"/>
+   ${[
+     [269, 102],
+     [414, 45],
+     [728, 45],
+     [788, 75],
+     [330, 170],
+     [674, 159],
+   ]
+     .map(
+       ([x, y]) =>
+         `<g transform="translate(${x} ${y})"><circle r="15" fill="${ref("halo")}"/><circle class="beacon" r="6" stroke="#93ffe6" fill="none"/><circle r="2.75" fill="#edfff8"/></g>`,
+     )
+     .join("")}
+   <g transform="translate(584 105)">
+    <use href="#${id}shield" transform="translate(0 6)" fill="#035762" stroke="#10e6ca" stroke-width="2"/>
+    <use href="#${id}shield" fill="${ref("glass")}" stroke="${ref("edge")}" stroke-width="3"/>
+    <use href="#${id}shield" transform="scale(.88)" fill="#052f42" fill-opacity=".72" stroke="#7bffed" stroke-opacity=".7" stroke-width="1.5"/>
+    <path d="M0 -59Q24 -46 51 -42V-8Q50 34 0 61Z" fill="#031e38" opacity=".27"/>
+    <path d="M-31 -25h17L3 5l-9 17ZM-2 29l19-54h15L7 29ZM-8-25H9L1-8Z" fill="#b2ffec"/>
+   </g></svg>`;
       }
-      for (const id of ["art", "hero"])
-        document
-          .querySelector("." + id)
-          .insertAdjacentHTML("beforeend", globe(id));
+      $("landscape").innerHTML = landscape("banner");
+      document
+        .querySelector(".art")
+        .insertAdjacentHTML(
+          "beforeend",
+          '<div class="artwork">' + landscape("login") + "</div>",
+        );
       let state,
         timer,
         busy = false;
@@ -1398,7 +2009,9 @@
       };
       async function logout(btn) {
         try {
+          if (dirty && !confirm("Discard your changes and sign out?")) return;
           await post("logout", {}, btn);
+          dirty = false;
           location.reload();
         } catch {
           msg("Could not sign out. Please retry.");
@@ -1523,8 +2136,10 @@
           });
           if (res.status === 401) {
             $("modal").close();
-            views.length = 0;
-            depth = 0;
+            current = null;
+            dirty = false;
+            drawer(false);
+            $("editor").replaceChildren();
             $("form").replaceChildren();
             $("login").hidden = false;
             $("main").hidden = true;
@@ -1539,7 +2154,7 @@
           $("main").hidden = false;
           $("domain").textContent = state.domain;
           $("warn").textContent = state.initial
-            ? "Change your temporary password in Settings → Admin password."
+            ? "Change your temporary password in Security."
             : "";
           $("status").className = "chip " + (state.up ? "good" : "bad");
           $("status").textContent = state.up
@@ -1553,8 +2168,7 @@
           $("sync").title =
             "Updated " + updated + " · Every 4s · Click to refresh";
           $("sync").setAttribute("aria-label", $("sync").title);
-          for (const animation of $("cycle").getAnimations())
-            animation.currentTime = 0;
+          $("updated").textContent = "Updated " + updated;
           $("active").textContent = state.up
             ? state.users.filter((r) => r.active).length
             : "—";
@@ -1563,10 +2177,13 @@
             state.users.reduce((a, r) => a + r.vol_used, 0),
           );
           $("target").textContent = state.target;
+          dashboard();
+          if (!current) openPage();
           render();
         } catch {
           $("status").className = "chip bad";
           $("status").textContent = "Connection lost";
+          $("updated").textContent = "Connection lost";
           $("sync").classList.add("failed");
           $("sync").title = "Connection lost · Click to retry";
           $("sync").setAttribute("aria-label", $("sync").title);
@@ -1607,7 +2224,7 @@
         const html = users
           .map(
             (r) => `
- <tr><td><div class="row"><span class="avatar ${r.username.charCodeAt(0) % 2 ? "blue" : ""}">${esc(r.username.slice(0, 2).toUpperCase())}</span><b>${esc(r.username)}</b></div></td>
+ <tr><td><div class="row">${avatar(r.username)}<b>${esc(r.username)}</b></div></td>
  <td><span class="chip ${r.blocked ? "bad" : r.active ? "good" : ""}">${statusOf(r)}</span></td>
  <td data-label="Data usage">${bytes(r.vol_used)} <span class="muted">/ ${r.vol_limit ? bytes(r.vol_limit) : "∞"}</span>${r.vol_limit ? '<progress aria-label="Quota used" value="' + r.vol_used + '" max="' + r.vol_limit + '"></progress>' : ""}</td>
  <td data-label="Expiry">${expiryLabel(r)}</td><td data-label="Last connection">${date(r.last_connect)}<small>${esc(r.last_ip || "")}</small></td>
@@ -1619,107 +2236,186 @@
           previousRows = html;
         }
       }
-      function option(id, title, info, action) {
-        return `<button type="button" class="option" data-action="${action}">${icon(id)}<div>${title}<small>${info}</small></div>${icon("arrow")}</button>`;
-      }
-      // History contains only positions. Form values never enter browser history.
-      const views = [];
-      let depth = 0;
-      history.replaceState({ level: 0 }, "");
-      function navigate(view) {
-        views.splice(depth, views.length - depth, view);
-        history.pushState({ level: ++depth }, "");
-        view();
-      }
-      function goBack() {
-        if (depth) history.back();
-      }
-      function closeAll() {
-        if (depth) history.go(-depth);
-      }
-      window.addEventListener("popstate", (e) => {
-        depth = e.state?.level || 0;
-        if (!depth || !state || !views[depth - 1]) {
-          depth = 0;
-          $("modal").close();
-          $("form").replaceChildren();
-          return;
+      const pages = {
+        overview: ["Workspace", "Overview", "dashboard"],
+        users: ["Workspace", "Users", "users"],
+        subscriptions: ["Workspace", "Subscriptions", "link"],
+        inbounds: ["Network", "Inbounds", "incoming"],
+        outbounds: ["Network", "Outbounds", "outgoing"],
+        rules: ["Network", "Routing table", "route"],
+        dns: ["Network", "DNS", "globe"],
+        profile: ["Network", "VPN profile", "file"],
+        path: ["Administration", "Panel path", "panel"],
+        admin: ["Administration", "Security", "lock"],
+      };
+      let group,
+        current,
+        dirty = false;
+      for (const [id, [category, title, glyph]] of Object.entries(pages)) {
+        if (group !== category) {
+          group = category;
+          $("pages").insertAdjacentHTML(
+            "beforeend",
+            `<small>${category}</small>`,
+          );
         }
-        views[depth - 1]();
+        $("pages").insertAdjacentHTML(
+          "beforeend",
+          `<a href="#${id}">${icon(glyph)}${title}</a>`,
+        );
+      }
+      function drawer(show) {
+        $("rail").classList.toggle("open", show);
+        $("toggle").setAttribute("aria-expanded", String(show));
+        $("shade").hidden = !show;
+        document.querySelector("main").inert = show;
+        if (show) $("rail").querySelector("button").focus();
+      }
+      $("pages").onclick = () => drawer(false);
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !$("shade").hidden) {
+          drawer(false);
+          $("toggle").focus();
+        }
       });
-      $("modal").addEventListener("cancel", (e) => {
-        e.preventDefault();
-        goBack();
-      });
+      matchMedia("(min-width: 901px)").onchange = () => drawer(false);
+      function closeDialog() {
+        $("modal").close();
+        $("form").replaceChildren();
+      }
+      $("modal").oncancel = closeDialog;
       function openDialog(title, body) {
         $("form").innerHTML =
-          `<div class="dialogHeader"><div class="row between">
-          <button class="flat return" type="button" onclick="goBack()">
-            ${icon("back")} Back to ${depth > 1 ? "Settings" : "Overview"}
-          </button>
-          <button class="flat" type="button" aria-label="Close" title="Close" onclick="closeAll()">${icon("close")}</button>
-          </div><h2 id="title" tabindex="-1">${esc(title)}</h2></div>` + body;
-        if (!$("modal").open) $("modal").showModal();
+          `<div class="dialogHeader row between"><h2 id="title" tabindex="-1">${esc(title)}</h2>
+ <button class="flat" type="button" aria-label="Close" onclick="closeDialog()">${icon("close")}</button></div>` +
+          body;
+        $("modal").showModal();
         $("title").focus({ preventScroll: true });
         $("modal").scrollTop = 0;
       }
-      function menu(title, items, choose) {
-        openDialog(title, items);
-        $("form").onsubmit = (e) => e.preventDefault();
-        $("form")
-          .querySelectorAll("[data-action]")
-          .forEach(
-            (btn) =>
-              (btn.onclick = () => {
-                navigate(() => choose(btn.dataset.action));
-              }),
-          );
+      function markDirty() {
+        dirty = true;
+        const save = $("editor").querySelector("[type=submit]");
+        if (save) save.disabled = false;
       }
-      function preferences() {
-        menu(
-          "Settings",
-          option("route", "Outbounds", "Manage VLESS connections", "config") +
-            option(
-              "activity",
-              "Routing table",
-              "Domains, IPs and Iran lists",
-              "rules",
-            ) +
-            option(
-              "users",
-              "Inbounds",
-              "OpenVPN listeners and ports",
-              "inbounds",
-            ) +
-            option(
-              "download",
-              "DNS & profile",
-              "Resolvers, DNS route and filename",
-              "dns",
-            ) +
-            option("settings", "Panel path", esc(state.path), "path") +
-            option(
-              "lock",
-              "Admin password",
-              "Manage your sign-in credentials",
-              "admin",
-            ),
-          (key) =>
-            ({
-              config: settings,
-              rules: () => settings("rules"),
-              inbounds: () => settings("inbounds"),
-              dns: () => settings("dns"),
-              path: pathSettings,
-              admin,
-            })[key](),
+      $("editor").oninput = () => {
+        if (current !== "subscriptions") markDirty();
+      };
+      window.addEventListener("beforeunload", (e) => {
+        if (dirty) {
+          e.preventDefault();
+          e.returnValue = true;
+        }
+      });
+      function openPage() {
+        if (!state) return;
+        const hash = location.hash.slice(1);
+        const next = Object.hasOwn(pages, hash) ? hash : "overview";
+        if (dirty && !confirm("Discard your unsaved changes?")) {
+          history.replaceState(null, "", "#" + current);
+          return;
+        }
+        dirty = false;
+        closeDialog();
+        drawer(false);
+        current = next;
+        const [category, title] = pages[next];
+        document.title = title + " · VanessaVPN";
+        $("crumb").textContent = $("pageName").textContent = title;
+        $("group").textContent = category;
+        for (const a of $("pages").querySelectorAll("a")) {
+          if (a.hash === "#" + next) a.setAttribute("aria-current", "page");
+          else a.removeAttribute("aria-current");
+        }
+        $("overview").hidden = next !== "overview";
+        $("accounts").hidden = next !== "users";
+        const editor = $("editor");
+        editor.hidden = !$("overview").hidden || !$("accounts").hidden;
+        editor.replaceChildren();
+        editor.onsubmit = (e) => e.preventDefault();
+        editor.dataset.section = next;
+        $("shortcuts").hidden = !editor.hidden && next !== "profile";
+        $("shortcuts").querySelector(".primary").hidden = next === "profile";
+        if (next === "subscriptions") {
+          subscription(selectedUser);
+          selectedUser = null;
+        } else if (next === "admin") admin();
+        else if (next === "path") pathSettings();
+        else if (!editor.hidden) settings(next);
+        else if (next === "users") {
+          $("filter").value = onlineOnly ? "Online" : "";
+          $("search").value = "";
+          render();
+        }
+        onlineOnly = false;
+        window.scrollTo(0, 0);
+      }
+      let onlineOnly = false;
+      $("onlineLink").onclick = (e) => {
+        onlineOnly = !e.metaKey && !e.ctrlKey;
+      };
+      window.addEventListener("hashchange", openPage);
+
+      function avatar(name) {
+        const colors = ["purple", "sea", "gold", "blue", "rose"];
+        return `<span class="avatar ${colors[name.charCodeAt(0) % colors.length]}">${esc(name.slice(0, 2).toUpperCase())}</span>`;
+      }
+      function dashboard() {
+        const users = state.users;
+        const connected = users.filter((u) => u.active).length;
+        const percent = Math.round((100 * connected) / (users.length || 1));
+        $("portion").setAttribute(
+          "stroke-dasharray",
+          (state.up ? percent : 0) + " 100",
         );
+        $("percent").textContent = state.up ? percent + "%" : "—";
+        $("faces").innerHTML =
+          users
+            .slice(0, 3)
+            .map((u) => avatar(u.username))
+            .join("") +
+          (users.length > 3
+            ? `<span class="avatar">+${users.length - 3}</span>`
+            : "");
+        const top = users
+          .filter((u) => u.vol_used)
+          .sort((a, b) => b.vol_used - a.vol_used)
+          .slice(0, 10);
+        $("bars").innerHTML = top
+          .reverse()
+          .map(
+            (u) =>
+              `<span title="${esc(u.username)} · ${bytes(u.vol_used)}" style="height:${Math.max(6, (100 * u.vol_used) / top.at(-1).vol_used)}%"></span>`,
+          )
+          .join("");
+        $("listeners").textContent = Object.values(state.inbounds).join(", ");
+        $("resolvers").textContent = state.dns.split(",").join("  ·  ");
+        const recent = users
+          .filter((u) => u.last_connect)
+          .sort((a, b) => b.last_connect - a.last_connect)
+          .slice(0, 4);
+        const html = recent
+          .map(
+            (
+              u,
+            ) => `<button class="recentUser" data-name="${esc(u.username)}" title="Edit user">${avatar(u.username)}
+ <b>${esc(u.username)}</b><span class="chip ${u.blocked ? "bad" : u.active ? "good" : ""}">${statusOf(u)}</span><time>${date(u.last_connect)}</time></button>`,
+          )
+          .join("");
+        if ($("recent").innerHTML !== html)
+          $("recent").innerHTML =
+            html ||
+            `<div class="empty"><div class="ico">${icon("activity")}</div><h2>No connections yet</h2><p>Sign-ins will appear here.</p></div>`;
       }
+      $("recent").onclick = (e) => {
+        const btn = e.target.closest("[data-name]");
+        if (btn) userAction(btn.dataset.name, "edit");
+      };
       function rowActions(r) {
         const actions = [
           ["edit", "edit", "Edit user"],
           ["profile", "download", "Download profile"],
-          ["subscription", "activity", "Subscription link"],
+          ["subscription", "link", "Subscription link"],
           ["reset", "reset", "Reset usage"],
           ...(r.active ? [["kick", "exit", "Disconnect"]] : []),
           ["delete", "trash", "Delete user"],
@@ -1735,15 +2431,19 @@
         const button = e.target.closest("[data-op]");
         if (!button) return;
         const { user, op } = button.dataset;
-        navigate(() => userAction(user, op));
+        userAction(user, op);
       };
       function userAction(name, op) {
         const r = state.users.find((u) => u.username === name);
         if (!r) {
           msg("This user no longer exists.");
-          return goBack();
+          return closeDialog();
         }
-        if (op === "subscription") return subscription(name);
+        if (op === "subscription") {
+          selectedUser = name;
+          location.hash = "subscriptions";
+          return;
+        }
         if (op === "profile") return downloadProfile(r);
         if (op === "edit") return edit(r);
         const labels = {
@@ -1766,12 +2466,22 @@
         );
       }
       function show(op, title, fields, submit = "Save changes") {
-        openDialog(
-          title,
-          fields +
-            `<p class="bad" role="alert" id="err"></p><div class="row actions"><button type="button" class="flat" onclick="goBack()">Cancel</button><button class="${op === "delete" ? "bad" : "primary"}">${submit}</button></div>`,
-        );
-        $("form").onsubmit = async (e) => {
+        const full = op === "admin" || op === "path";
+        if (full)
+          editorShell(
+            title,
+            op === "admin"
+              ? "Update the password used to access the panel."
+              : "Choose the web address of this dashboard.",
+            '<div class="fields">' + fields + "</div>",
+          );
+        else
+          openDialog(
+            title,
+            fields +
+              `<p class="bad" role="alert" id="err"></p><div class="row actions"><button type="button" class="flat" onclick="closeDialog()">Cancel</button><button class="${op === "delete" ? "bad" : "primary"}">${submit}</button></div>`,
+          );
+        $(full ? "editor" : "form").onsubmit = async (e) => {
           e.preventDefault();
           const d = Object.fromEntries(new FormData(e.target));
           if (["add", "edit"].includes(op))
@@ -1779,10 +2489,13 @@
           if (d.mode === "fixed") d.expiry = fixedExpiry();
           try {
             await post("change", { op, ...d }, e.submitter);
+            if (full) dirty = false;
             if (op === "path")
-              return location.replace(location.origin + normalized(d.path));
+              return location.replace(
+                location.origin + normalized(d.path) + "#path",
+              );
             if (op === "admin") return location.reload();
-            if (e.submitter.isConnected) goBack();
+            if (e.submitter.isConnected) closeDialog();
             msg(
               {
                 add: "User created",
@@ -1798,12 +2511,14 @@
         };
       }
       function downloadProfile(user) {
+        if (dirty)
+          return msg("Save or discard your changes before downloading.");
         const allowed = Object.entries(state.inbounds).filter(
           ([port]) => !user || user.ports.split(",").includes(port),
         );
         if (!allowed.length) {
           msg("Assign an inbound first.");
-          return goBack();
+          return closeDialog();
         }
         if (!state.users.length)
           return msg("Add a user before downloading a profile.");
@@ -1812,7 +2527,7 @@
           `
           <label>Inbound<select name="port">${allowed.map(([port, name]) => `<option value="${port}">${esc(name)} · TCP ${port}</option>`).join("")}</select></label>
           <p>All users share this profile and private key. Give it only to trusted users. Each person signs in with their own username and password.</p>
-          <p class="bad" id="err" role="alert"></p>
+          <p class="bad" id="downloadErr" role="alert"></p>
           <div class="actions row"><button class="primary">Download .ovpn</button></div>`,
         );
         $("form").onsubmit = async (e) => {
@@ -1841,10 +2556,10 @@
             link.click();
             link.remove();
             setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-            if (btn.isConnected) goBack();
+            if (btn.isConnected) closeDialog();
           } catch {
             if (btn.isConnected)
-              $("err").textContent =
+              $("downloadErr").textContent =
                 "Unable to download the profile. Refresh and retry.";
           } finally {
             btn.disabled = false;
@@ -1895,7 +2610,7 @@
       function pathSettings() {
         show(
           "path",
-          "Panel path",
+          "Dashboard address",
           `
  <label>Path<input id="path" name="path" maxlength="128" value="${esc(state.path)}" placeholder="/panel/"></label>
  <small>Use letters, numbers, hyphens and underscores. Enter / to use the root address.</small>
@@ -1907,18 +2622,40 @@
             location.origin + normalized($("path").value));
         $("path").oninput();
       }
-      function subscription(name) {
-        openDialog(
-          "Subscription · " + name,
-          `
-          <p>Anyone with this private link can see usage, limits and expiry. Creating a link replaces the previous one.</p>
-          <label>Account URL<input id="subUrl" readonly placeholder="Create a link to share"></label>
-          <div class="row actions"><button type="button" class="flat" id="revoke">Revoke</button>
-          <button type="button" class="flat" id="copySub" disabled>Copy</button>
-          <button class="primary">Create link</button></div><p id="err" role="status"></p>`,
-        );
-        const field = $("subUrl");
+      let selectedUser;
+      function subscription(selected) {
+        const editor = $("editor");
+        const options = state.users
+          .map(
+            ({ username }) =>
+              `<option value="${esc(username)}" ${selected === username ? "selected" : ""}>${esc(username)}</option>`,
+          )
+          .join("");
+        editor.innerHTML = `<section class="card sheet"><div class="intro"><h2>Private account link</h2>
+ <p>Anyone with the link can see usage, limits and expiry. Creating a link replaces the previous one.</p></div>
+ <div class="fields"><label>User<select id="subscriber" required><option value="">Select a user</option>${options}</select></label>
+ <label>Account URL<input id="subUrl" readonly placeholder="Create a link to share"></label>
+ <div class="row actions"><button type="button" class="flat bad" id="revoke">Revoke</button>
+ <button type="button" id="copySub" disabled>Copy</button>
+ <button type="submit" class="primary" id="issue">Create link</button></div><p id="err" role="status"></p></div></section>`;
+        const field = $("subUrl"),
+          pick = $("subscriber");
+        pick.onchange = () => {
+          field.value = "";
+          $("err").textContent = "";
+          $("copySub").disabled = true;
+          $("issue").disabled = $("revoke").disabled = !pick.value;
+        };
+        pick.onchange();
         async function issue(revoke) {
+          const name = pick.value;
+          if (!name || pick.disabled) return;
+          if (
+            revoke &&
+            !confirm("Revoke the subscription link for " + name + "?")
+          )
+            return;
+          pick.disabled = $("issue").disabled = $("revoke").disabled = true;
           try {
             const response = await fetch("subscription", {
               method: "POST",
@@ -1931,14 +2668,20 @@
             $("copySub").disabled = revoke;
             $("err").textContent = revoke
               ? "Link revoked."
-              : "Copy this link before closing.";
+              : "Copy the link now. It cannot be shown again.";
             if (!revoke) field.select();
           } catch {
             if (field.isConnected)
               $("err").textContent = "Unable to update link.";
+          } finally {
+            if (field.isConnected)
+              pick.disabled =
+                $("issue").disabled =
+                $("revoke").disabled =
+                  false;
           }
         }
-        $("form").onsubmit = (e) => {
+        $("editor").onsubmit = (e) => {
           e.preventDefault();
           issue(false);
         };
@@ -1963,24 +2706,35 @@
           .join("");
       }
 
-      async function settings(section = "outbounds") {
-        const titles = {
-          outbounds: "Outbounds",
-          rules: "Routing table",
-          inbounds: "Inbounds",
-          dns: "DNS & profile",
+      function editorShell(title, copy, body, extra = "") {
+        $("editor").innerHTML = `<div class="card sheet">
+    <div class="intro row between"><div><h2>${title}</h2><p>${copy}</p></div>${extra}</div>
+    ${body}
+    <div class="save"><p class="bad" role="alert" id="err"></p>
+    <div class="row"><button type="button" class="flat" id="resetPage">Discard</button>
+    <button class="primary" type="submit" disabled>Save changes</button></div></div></div>`;
+        $("resetPage").onclick = () => {
+          dirty = false;
+          openPage();
         };
-        openDialog(titles[section], '<p id="loading">Loading settings…</p>');
+      }
+      async function settings(section) {
+        const editor = $("editor");
+        editor.innerHTML =
+          '<p id="loading" class="row"><i class="spin"></i>Loading…</p>';
         const loading = $("loading");
-        $("form").onsubmit = (e) => e.preventDefault();
         let cfg;
         try {
-          const res = await fetch("connection", { cache: "no-store" });
+          const res = await fetch("connection", {
+            cache: "no-store",
+            signal: AbortSignal.timeout(10000),
+          });
           if (res.status === 401) return location.reload();
           if (!res.ok) throw Error();
           cfg = await res.json();
         } catch {
-          loading.textContent = "Unable to load settings.";
+          loading.innerHTML =
+            'Unable to load settings. <button type="button" onclick="openPage()">Retry</button>';
           return;
         }
         if (!loading.isConnected) return;
@@ -2003,63 +2757,104 @@
           "iran-ip": "Iranian IPs",
           all: "All traffic",
         };
-        const hints = {
-          outbounds:
-            "Unmatched traffic uses default. Add named VLESS links over TCP with TLS. Remove references in routing and DNS before deleting an outbound.",
-          inbounds:
-            "Each listener has its own TCP port. Assign members in Edit user. Adding or removing a port reconnects all users.",
-          rules:
-            "First match wins after any DNS override. Domains include subdomains. Separate entries with commas. Unmatched traffic uses default.",
-          dns: "Plain DNS (TCP and UDP port 53) can use a dedicated outbound before other rules. Changing resolver addresses reconnects users.",
-        };
-        openDialog(
-          titles[section],
-          `<div id="network"><p>${hints[section]}</p><div id="entries"></div>
-          <button type="button" class="flat" id="addEntry">${icon("plus")} Add ${{ outbounds: "outbound", rules: "rule", inbounds: "inbound" }[section] || ""}</button>
-          <p class="bad" role="alert" id="err"></p>
-          <div class="row actions"><button type="button" class="flat" onclick="goBack()">Cancel</button><button class="primary">Save changes</button></div></div>`,
+        const [title, copy, action] = {
+          outbounds: [
+            "VLESS connections",
+            "TCP with TLS. Unmatched traffic uses the default connection.",
+            "Add outbound",
+          ],
+          inbounds: [
+            "OpenVPN listeners",
+            "Assign members in Users. Changing ports reconnects all users.",
+            "Add inbound",
+          ],
+          rules: [
+            "Rule priority",
+            "The first matching rule wins. Unmatched traffic uses the default outbound.",
+            "Add rule",
+          ],
+          dns: [
+            "Resolver settings",
+            "Changing server addresses reconnects users. Encrypted DNS follows the routing table.",
+          ],
+          profile: [
+            "OpenVPN download",
+            "The profile includes the shared client certificate. Each user signs in with their own credentials.",
+          ],
+        }[section];
+        editorShell(
+          title,
+          copy,
+          '<div id="entries"></div>',
+          action
+            ? `<button type="button" id="addEntry">${icon("plus")}${action}</button>`
+            : "",
         );
         const entries = $("entries");
         const rows = () => Array.from(entries.children);
         function append(item = {}) {
           const row = document.createElement("fieldset");
           const fixed =
-            (item.tag === "default" && section === "outbounds") ||
-            (item.port === "8443" && section === "inbounds");
-          let fields;
+            section === "outbounds"
+              ? item.tag === "default"
+              : section === "inbounds" && item.port === "8443";
+          const remove = fixed
+            ? ""
+            : `<button type="button" class="flat" title="Remove" aria-label="Remove">${icon("trash")}</button>`;
           if (section === "outbounds") {
-            fields = `<label>Name<input name="tag" required maxlength="32" value="${esc(item.tag || "")}" ${fixed ? "readonly" : ""} placeholder="e.g. warp"></label>
-            <label>VLESS link<textarea required name="link" autocomplete="off" spellcheck="false" placeholder="vless://">${esc(item.link || "")}</textarea></label>`;
+            let host = "";
+            try {
+              host = new URL(item.link).host;
+            } catch {}
+            row.innerHTML = `<div class="row"><i class="ico">${icon("outgoing")}</i><div class="grow"><b>${esc(host || "New connection")}</b><small>VLESS · TCP · TLS</small></div>${remove}</div>
+      <label>Name<input name="tag" required maxlength="32" value="${esc(item.tag || "")}" ${fixed ? "readonly" : ""} placeholder="e.g. warp"></label>
+      <label>VLESS link<div class="secret"><input type="password" name="link" autocomplete="new-password" spellcheck="false" required value="${esc(item.link || "")}" placeholder="vless://"><button class="flat" type="button" aria-label="Show link">${icon("eye")}</button></div></label>`;
+            const reveal = row.querySelector(".secret button");
+            reveal.onclick = () => {
+              const field = row.elements.link;
+              field.type = field.type === "text" ? "password" : "text";
+              reveal.setAttribute(
+                "aria-label",
+                field.type === "text" ? "Hide link" : "Show link",
+              );
+              field.focus();
+            };
           } else if (section === "inbounds") {
             const available = Array.from({ length: 8 }, (_, i) =>
               String(8443 + i),
             ).filter((p) => !rows().some((r) => r.elements.port.value === p));
-            if (!available.length) return msg("All eight ports are in use.");
-            fields = `<div class="pair"><label>Name<input name="name" required maxlength="32" value="${esc(item.name || "")}"></label>
-            <label>TCP port<select name="port" ${fixed ? "disabled" : ""}>${choices(Object.fromEntries(available.map((p) => [p, p])), item.port)}</select></label></div>`;
+            if (!available.length) {
+              msg("All eight ports are in use.");
+              return;
+            }
+            const count = state.users.filter((r) =>
+              r.ports.split(",").includes(item.port),
+            ).length;
+            row.innerHTML = `<div class="row"><i class="ico">${icon("incoming")}</i><div class="grow"><b>OpenVPN</b><small>${count} assigned user${count === 1 ? "" : "s"}</small></div>${remove}</div>
+       <label>Name<input required name="name" maxlength="32" value="${esc(item.name || "")}" placeholder="Listener name"></label>
+       <label>TCP port<select name="port" ${fixed ? "disabled" : ""}>${choices(Object.fromEntries(available.map((p) => [p, p])), item.port)}</select></label>`;
           } else {
-            fields = `<div class="pair"><label>Inbound<select name="port">${choices(ports, item.port || "")}</select></label>
-            <label>Match<select name="kind">${choices(kinds, item.kind)}</select></label></div>
-            <label>Destinations<input name="value" value="${esc(item.value || "")}"></label>
-            <label>Outbound<select name="tag">${choices(tags, item.tag)}</select></label>`;
-          }
-          row.innerHTML =
-            `<div class="row between"><strong></strong><div class="row">
-          ${section === "rules" ? '<button type="button" class="flat" title="Move up">↑</button><button type="button" class="flat" title="Move down">↓</button>' : ""}
-          ${fixed ? "" : '<button type="button" class="flat" title="Remove">' + icon("trash") + "</button>"}</div></div>` +
-            fields;
-          entries.append(row);
-          if (!fixed)
-            row.querySelector('[title="Remove"]').onclick = () => row.remove();
-          if (section === "rules") {
-            row.querySelector('[title="Move up"]').onclick = () => {
-              if (row.previousElementSibling)
-                entries.insertBefore(row, row.previousElementSibling);
-            };
-            row.querySelector('[title="Move down"]').onclick = () => {
-              if (row.nextElementSibling)
-                entries.insertBefore(row.nextElementSibling, row);
-            };
+            row.innerHTML = `<div class="row order"><b></b>
+        <button type="button" class="flat" title="Move up" aria-label="Move up">${icon("up")}</button>
+        <button type="button" class="flat" title="Move down" aria-label="Move down">${icon("down")}</button>${remove}</div>
+        <label>Inbound<select name="port">${choices(ports, item.port || "")}</select></label>
+        <label>Match<select name="kind">${choices(kinds, item.kind)}</select></label>
+        <label>Outbound<select name="tag">${choices(tags, item.tag)}</select></label>
+        <label class="dest">Destinations<input name="value" value="${esc(item.value || "")}"></label>`;
+            for (const up of [true, false]) {
+              row.querySelector(
+                up ? '[title="Move up"]' : '[title="Move down"]',
+              ).onclick = () => {
+                const sibling = up
+                  ? row.previousElementSibling
+                  : row.nextElementSibling;
+                if (!sibling) return;
+                if (up) sibling.before(row);
+                else sibling.after(row);
+                markDirty();
+                row.scrollIntoView({ block: "nearest" });
+              };
+            }
             const { kind, value } = row.elements;
             kind.onchange = () => {
               value.required = ["sites", "ip"].includes(kind.value);
@@ -2071,12 +2866,21 @@
             };
             kind.onchange();
           }
+          entries.append(row);
+          if (!fixed)
+            row.querySelector('[title="Remove"]').onclick = () => {
+              row.remove();
+              markDirty();
+            };
+          return row;
         }
         if (section === "dns") {
-          $("addEntry").hidden = true;
-          entries.innerHTML = `<label>DNS servers<input name="dns" required value="${esc(cfg.dns)}"></label><small>Up to three IPv4 addresses, comma-separated.</small>
-          <label>DNS outbound<select name="dnsRoute">${choices({ "": "Follow routing table", ...tags }, cfg.dnsRoute)}</select></label>
-          <label>OpenVPN filename<input name="filename" required maxlength="63" value="${esc(cfg.filename)}"></label><small>The .ovpn extension is added automatically.</small>`;
+          entries.innerHTML = `<label>DNS servers<input name="dns" required value="${esc(cfg.dns)}"></label><small>Up to three IPv4 addresses, separated by commas.</small>
+      <label>DNS outbound<select name="dnsRoute">${choices({ "": "Follow routing table", ...tags }, cfg.dnsRoute)}</select></label>
+      <small>This route takes priority for TCP and UDP port 53.</small>`;
+        } else if (section === "profile") {
+          entries.innerHTML = `<label>Filename<div class="filename row"><input name="filename" required maxlength="63" value="${esc(cfg.filename)}"><span>.ovpn</span></div></label>
+    <small>Save your changes before downloading.</small>`;
         } else {
           if (section === "inbounds")
             Object.entries(cfg.inbounds).forEach(([port, name]) =>
@@ -2084,11 +2888,14 @@
             );
           else cfg[section].forEach(append);
           $("addEntry").onclick = () => {
-            append();
-            entries.lastElementChild?.scrollIntoView({ block: "nearest" });
+            const row = append();
+            if (!row) return;
+            markDirty();
+            row.querySelector("input,select").focus();
+            row.scrollIntoView({ block: "center" });
           };
         }
-        $("form").onsubmit = async (e) => {
+        editor.onsubmit = async (e) => {
           e.preventDefault();
           const out = { ...cfg };
           const values = rows().map((row) =>
@@ -2098,8 +2905,8 @@
                 .map((f) => [f.name, f.value.trim()]),
             ),
           );
-          if (section === "dns") {
-            Object.assign(out, Object.fromEntries(new FormData(e.target)));
+          if (section === "dns" || section === "profile") {
+            Object.assign(out, Object.fromEntries(new FormData(editor)));
             out.filename = out.filename.trim().replace(/\.ovpn$/i, "");
           } else if (section === "inbounds") {
             out.inbounds = Object.fromEntries(
@@ -2109,14 +2916,41 @@
               return ($("err").textContent = "Choose distinct ports.");
           } else out[section] = values;
           try {
+            // Saving sends the full gateway configuration. Avoid overwriting changes from another page.
+            const latest = await fetch("connection", {
+              cache: "no-store",
+              signal: AbortSignal.timeout(10000),
+            });
+            if (latest.status === 401) return refresh();
+            if (!entries.isConnected) return;
+            if (
+              !latest.ok ||
+              JSON.stringify(await latest.json()) !== JSON.stringify(cfg)
+            ) {
+              $("err").textContent =
+                "Settings have changed or could not be verified. Discard and reload before saving.";
+              return;
+            }
             await post("change", { op: "config", ...out }, e.submitter);
-            if (entries.isConnected) goBack();
+            if (entries.isConnected) {
+              dirty = false;
+              openPage();
+            }
             msg("Changes saved");
             await refresh();
           } catch {
             if (entries.isConnected)
-              $("err").textContent =
-                "Check names, destinations, links and references to removed entries. Iran lists must be installed for Iran rules.";
+              $("err").textContent = {
+                dns: "Check your resolver addresses.",
+                profile:
+                  "Use letters, numbers, spaces, periods, underscores and hyphens.",
+                inbounds:
+                  "Check names and remove rules referencing deleted ports.",
+                outbounds:
+                  "Check names and VLESS links. Remove routing and DNS references before deleting an outbound.",
+                rules:
+                  "Check destinations and outbound names. Iran rules require the Iran lists.",
+              }[section];
           }
         };
       }
