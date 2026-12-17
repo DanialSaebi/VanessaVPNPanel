@@ -17,3 +17,15 @@ __pycache__/
 *.tar*
 *.log
 /.idea/
+# Private runtime files, including accidental copies at the project root
+/settings
+/current.json
+/original.json
+/test.json
+/admin
+/salt
+/initial
+/pki/
+*.bak
+*.p12
+*.pfx

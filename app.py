@@ -1,8 +1,10 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
-import os,json,time,sqlite3,secrets,hashlib,hmac,threading,socket,re,uuid,subprocess,ipaddress
+from routing import settings,compile_policy,check
+import html
+import os,json,time,sqlite3,secrets,hashlib,hmac,threading,socket,re,subprocess
 from pathlib import Path
-from urllib.parse import urlsplit,parse_qsl
+
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 os.umask(0o077)
 os.chdir('/data')
@@ -30,74 +32,81 @@ for column in ('duration_days','activated_ts'):
     if column not in columns:
         sql(f'alter table users add column {column} integer not null default 0')
 
+if 'ports' not in columns:
+    sql("alter table users add column ports text not null default '8443'")
+if 'subscription' not in columns:
+    sql('alter table users add column subscription text')
+sql('create unique index if not exists user_sub on users(subscription)')
+
 def panel_path():
     file=Path('panel_path')
     return file.read_text().strip() if file.exists() else ''
 
-def check(ok):
-    if not ok: raise ValueError()
-def configure(link,dns,mode=True):
-    u=urlsplit(link.strip())
-    q=dict(parse_qsl(u.query,strict_parsing=True))
-    check(u.scheme=='vless' and u.port and not u.password and not u.path and re.fullmatch('[a-z0-9.-]{1,253}',u.hostname))
-    check(set(q)<=set('type security encryption sni alpn fp'.split()) and q.get('type','tcp')=='tcp' and q.get('security')=='tls' and q.get('encryption','none')=='none')
-    host=q.get('sni') or u.hostname
-    check(re.fullmatch('[a-zA-Z0-9.-]{1,253}',host))
-    tls=dict(serverName=host,fingerprint=q.get('fp','chrome'))
-    if q.get('alpn'):
-        tls['alpn']=q['alpn'].split(',')
-        check(set(tls['alpn'])<={'http/1.1','h2'})
-    check(tls['fingerprint'] in 'chrome firefox safari ios android edge random'.split())
-    peer=dict(address=u.hostname,port=u.port,users=[dict(id=str(uuid.UUID(u.username)),encryption='none')])
-    out=dict(protocol='vless',settings=dict(vnext=[peer]),streamSettings=dict(network='tcp',security='tls',tlsSettings=tls))
-    cfg=dict(log=dict(loglevel='warning'),inbounds=json.loads(Path('inbounds.json').read_text()),outbounds=[out])
-    servers=[str(ipaddress.IPv4Address(x.strip())) for x in dns.split(',')]
-    check(1<=len(servers)<=3)
-    write('test.json',json.dumps(cfg))
-    subprocess.run(['/xray','run','-test','-c','test.json'],capture_output=True,check=True,timeout=5)
+def configure(cfg,mode):
+    config,options=compile_policy(cfg)
+    write('test.json',json.dumps(config))
+    subprocess.run(['/xray','run','-test','-c','test.json'],capture_output=True,check=True,timeout=10)
     Path('test.json').replace('current.json')
-    write('options.conf',''.join(f'push "dhcp-option DNS {s}"\n' for s in servers))
-    write('settings',json.dumps(dict(link=link,dns=dns,target=f'{u.hostname}:{u.port}')))
-    if mode:write('reload',mode)
+    write('options.conf',options)
+    write('ports',' '.join(cfg['inbounds']))
+    write('settings',json.dumps(cfg))
+    if mode:
+        try:
+            if Path('reload').read_text()=='all':mode='all'
+        except FileNotFoundError:pass
+        write('reload',mode)
+
 if not Path('settings').exists():
     peer=json.loads(Path('original.json').read_text())['outbounds'][0]['settings']['vnext'][0]
-    configure('vless://{}@{}:{}?security=tls&type=tcp&fp=chrome&alpn=h2%2Chttp%2F1.1&encryption=none'.format(peer['users'][0]['id'],peer['address'],peer['port']),'1.1.1.1,8.8.8.8',False)
+    link='vless://{}@{}:{}?security=tls&type=tcp&fp=chrome&alpn=h2%2Chttp%2F1.1&encryption=none'.format(peer['users'][0]['id'],peer['address'],peer['port'])
+    configure(dict(outbounds=[dict(tag='default',link=link)],dns='1.1.1.1,8.8.8.8',
+                   inbounds={'8443':'Main'},rules=[],dnsRoute='',filename='VanessaVPN'),False)
     Path('original.json').unlink()
+
 def manage(cmd):
-    with socket.socket(socket.AF_UNIX) as s:
-        s.settimeout(2)
-        s.connect('control.sock')
-        s.sendall((cmd+'\nquit\n').encode())
-        return s.makefile().read()
+    for port in settings()['inbounds']:
+        try:
+            with socket.socket(socket.AF_UNIX) as sock:
+                sock.settimeout(1)
+                sock.connect(f'control-{port}.sock')
+                sock.sendall((cmd+'\nquit\n').encode())
+                sock.makefile().read()
+        except OSError:pass
+
 def live():
     rows={}
-    try:
-        if time.time()-os.stat('status.log').st_mtime>10:return None
-        for line in Path('status.log').read_text().splitlines()[3:]:
-            if line=='ROUTING TABLE':break
-            name,addr,a,b,*_=line.split(',')
-            rows[name]=int(a)+int(b)
-        else:return None
-        return rows
-    except (OSError,ValueError):return None
+    healthy=True
+    for port in settings()['inbounds']:
+        try:
+            path=Path(f'status-{port}.log')
+            if time.time()-path.stat().st_mtime>10:raise ValueError()
+            for line in path.read_text().splitlines()[3:]:
+                if line=='ROUTING TABLE':break
+                name,addr,a,b,*_=line.split(',')
+                rows[name]=rows.get(name,0)+int(a)+int(b)
+            else:healthy=False
+        except (OSError,ValueError):healthy=False
+    return rows,healthy
+
 def blocked(r,n):
-    return (r['expire_ts'] and r['expire_ts']<=time.time()) or (r['vol_limit'] and r['vol_used']+n>=r['vol_limit'])
+    return not r['ports'] or (r['expire_ts'] and r['expire_ts']<=time.time()) or (r['vol_limit'] and r['vol_used']+n>=r['vol_limit'])
 def enforce():
     while True:
         time.sleep(4)
         try:
-            for name,n in (live() or {}).items():
+            for name,n in live()[0].items():
                 row=sql('select * from users where username=?',name)
                 if re.fullmatch('[A-Za-z0-9_-]+',name) and (not row or blocked(row[0],n)):manage('kill '+name)
         except Exception:print('quota check failed')
 sessions={}
 attempts={}
 lock=threading.Lock()
-def profile():
+def profile(port):
+    check(port in settings()["inbounds"])
     return f"""client
 dev tun
 proto tcp-client
-remote {domain} 8443
+remote {domain} {port}
 resolv-retry infinite
 persist-key
 persist-tun
@@ -129,14 +138,21 @@ def change(d):
         sessions.clear()
         return
     if op=='config':
-        prev=json.loads(Path('settings').read_text())
-        configure(d['link'].strip() or prev['link'],d['dns'],'all' if d['dns']!=prev['dns'] else 'proxy')
+        prev=settings()
+        cfg={key:d[key] for key in ('outbounds','rules','inbounds','dns','dnsRoute','filename')}
+        mode='all' if cfg['dns']!=prev['dns'] or cfg['inbounds'].keys()!=prev['inbounds'].keys() else 'proxy'
+        configure(cfg,mode)
+        for port in prev['inbounds'].keys()-cfg['inbounds'].keys():
+            sql("update users set ports=trim(replace(','||ports||',',?,','),',')",','+port+',')
         return
     name=d['name']
     check(re.fullmatch('[A-Za-z0-9_-]{1,32}',name))
     if op=='delete':sql('delete from users where username=?',name)
     elif op=='reset':sql('update users set vol_used=0 where username=?',name)
     elif op in ('add','edit'):
+        members=d['ports']
+        check(isinstance(members,list) and set(members)<=settings()['inbounds'].keys())
+        ports=','.join(sorted(set(members)))
         limit=int(float(d['limit'] or 0)*2**30)
         mode=d['mode']
         check(mode in ('fixed','days','none'))
@@ -156,13 +172,14 @@ def change(d):
             hashed=subprocess.check_output(['openssl','passwd','-6','-stdin'],input=pw.encode()).decode().strip()
         if op=='add':
             check(pw)
-            sql('insert into users(username,pass,vol_limit,expire_ts,created_ts,duration_days) values(?,?,?,?,?,?)',name,hashed,limit,exp,int(time.time()),days)
+            sql('insert into users(username,pass,vol_limit,expire_ts,created_ts,duration_days,ports) values(?,?,?,?,?,?,?)',name,hashed,limit,exp,int(time.time()),days,ports)
         else:
-            sql("""update users set pass=coalesce(?,pass), vol_limit=?, duration_days=?,
+            previous=sql('select ports from users where username=?',name)[0]['ports']
+            sql("""update users set ports=?,pass=coalesce(?,pass), vol_limit=?, duration_days=?,
                    activated_ts=case when ?=0 then 0 else activated_ts end,
                    expire_ts=case when ?>0 and activated_ts>0 then activated_ts+?*86400 else ? end
-                   where username=?""",hashed if pw else None,limit,days,days,days,days,exp,name)
-            if not pw:return
+                   where username=?""",ports,hashed if pw else None,limit,days,days,days,days,exp,name)
+            if not pw and previous==ports:return
     else:check(op=='kick')
     if op in ('delete','edit','kick'):manage('kill '+name)
 class Handler(BaseHTTPRequestHandler):
@@ -172,7 +189,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header('Content-Type',mime)
         if mime=='application/x-openvpn-profile':
-            self.send_header('Content-Disposition','attachment; filename="VanessaVPN.ovpn"')
+            self.send_header('Content-Disposition',f'attachment; filename="{settings()["filename"]}.ovpn"')
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Frame-Options','DENY')
         self.send_header('X-Content-Type-Options','nosniff')
@@ -198,28 +215,45 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def do_GET(self):
+        path=self.path.partition('?')[0]
+        if path in ('/favicon.svg','/favicon.ico'):
+            return self.send('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="#090d12"/><path fill="#66f3ca" d="M2 5h10l10 18-5 11Z"/><path fill="#2fc69f" d="M18 37 29 5h9L23 37Z"/><path fill="#abffe7" d="M16 5h9l-4 10Z"/></svg>',mime='image/svg+xml')
+        if re.fullmatch('/sub/[A-Za-z0-9_-]{43}',path):
+            rows=sql('select username,vol_limit,vol_used,expire_ts,duration_days,ports from users where subscription=?',
+                     hashlib.sha256(path[5:].encode()).hexdigest())
+            if not rows:return self.send({},404)
+            r=rows[0]
+            online,healthy=live()
+            n=online.get(r['username'],0)
+            used=f"{(r['vol_used']+n)/2**30:.3f} GiB"
+            limit=f"{r['vol_limit']/2**30:g} GiB" if r['vol_limit'] else 'Unlimited'
+            expiry=datetime.fromtimestamp(r['expire_ts'],TEHRAN).strftime('%Y-%m-%d %H:%M Tehran') if r['expire_ts'] else (f"{r['duration_days']} days from first connection" if r['duration_days'] else 'Unlimited')
+            status='Suspended' if not r['ports'] else 'Limited or expired' if blocked(r,n) else ('Online' if r['username'] in online else 'Available' if healthy else 'Status unavailable')
+            return self.send(f"""<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content=noindex><meta name=referrer content=no-referrer><title>VPN account</title>
+<style>body{{background:#090d12;color:#e4edf5;font:16px/1.7 system-ui;margin:10vh auto;padding:24px;max-width:440px}}strong{{color:#61ecc5}}p{{border-top:1px solid #25303b;padding-top:16px}}</style>
+<strong>VanessaVPN</strong><h1>{html.escape(r['username'])}</h1>{status}<p>Traffic used<br><strong>{used} / {limit}</strong><p>Expiry<br><strong>{expiry}</strong>""",mime='text/html; charset=utf-8')
         if not self.route():return
         if self.path=='/':return self.send(Path('/index.html').read_text(),mime='text/html; charset=utf-8')
         if sessions.get(self.token(),0)<time.time():return self.send({},401)
         if self.path=='/connection':
-            return self.send(json.loads(Path('settings').read_text()))
+            return self.send(settings())
         if self.path!='/state':return self.send({},404)
-        online=live()
-        users=sql('select username,vol_limit,vol_used,expire_ts,duration_days,activated_ts,last_connect,last_ip from users order by username')
+        online,healthy=live()
+        users=sql('select username,vol_limit,vol_used,expire_ts,duration_days,activated_ts,last_connect,last_ip,ports from users order by username')
         for r in users:
             n=(online or {}).get(r['username'])
             r['active']=n is not None
             r['blocked']=bool(blocked(r,n or 0))
             r['vol_used']+=n or 0
-        cfg=json.loads(Path('settings').read_text())
-        del cfg['link']
-        self.send(dict(**cfg,path=panel_path()+"/",now=int(time.time()),domain=domain,users=users,up=online is not None,initial=Path('initial').exists()))
+        cfg=settings()
+        del cfg['outbounds'],cfg['rules']
+        self.send(dict(**cfg,path=panel_path()+"/",now=int(time.time()),domain=domain,users=users,up=healthy,initial=Path('initial').exists()))
     def do_POST(self):
         if not self.route():return
         if self.headers.get('Origin')!='https://'+domain+':9443' or self.headers.get('Content-Type')!='application/json':return self.send({},403)
         try:
             size=int(self.headers['Content-Length'])
-            check(0<size<=8192)
+            check(0<size<=131072)
             d=json.loads(self.rfile.read(size))
             with lock:
                 now=time.time()
@@ -240,7 +274,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(cookie=token)
                 if sessions.get(self.token(),0)<now:return self.send({},401)
                 if self.path=='/profile':
-                    return self.send(profile(),mime='application/x-openvpn-profile')
+                    return self.send(profile(d.get('port','8443')),mime='application/x-openvpn-profile')
+                if self.path=='/subscription':
+                    token=secrets.token_urlsafe(32)
+                    key=None if d.get('revoke') else hashlib.sha256(token.encode()).hexdigest()
+                    check(sql('update users set subscription=? where username=? returning username',key,d['name']))
+                    return self.send(dict(url=f'https://{domain}:9443/sub/{token}' if key else ''))
                 if self.path=='/logout':
                     sessions.pop(self.token(),None)
                     return self.send(cookie='')

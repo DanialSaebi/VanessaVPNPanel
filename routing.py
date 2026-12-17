@@ -1,0 +1,102 @@
+"""Compile the panel's ordered routing policy into Xray and OpenVPN settings."""
+import ipaddress
+import json
+import re
+import uuid
+from pathlib import Path
+from urllib.parse import urlsplit, parse_qsl
+
+
+def check(ok):
+    if not ok:
+        raise ValueError('Invalid gateway setting')
+
+
+def settings():
+    cfg = json.loads(Path('settings').read_text())
+    if 'link' in cfg:
+        cfg['outbounds'] = [{'tag': 'default', 'link': cfg.pop('link')}]
+        cfg.update(inbounds={'8443': 'Main'}, rules=[], dnsRoute='', filename='VanessaVPN')
+    return cfg
+
+
+def outbound(link):
+    u=urlsplit(link.strip())
+    q=dict(parse_qsl(u.query,strict_parsing=True))
+    check(u.scheme=='vless' and u.port and not u.password and not u.path and re.fullmatch('[a-z0-9.-]{1,253}',u.hostname))
+    check(set(q)<=set('type security encryption sni alpn fp'.split()) and q.get('type','tcp')=='tcp' and q.get('security')=='tls' and q.get('encryption','none')=='none')
+    host=q.get('sni') or u.hostname
+    check(re.fullmatch('[a-zA-Z0-9.-]{1,253}',host))
+    tls=dict(serverName=host,fingerprint=q.get('fp','chrome'))
+    if q.get('alpn'):
+        tls['alpn']=q['alpn'].split(',')
+        check(set(tls['alpn'])<={'http/1.1','h2'})
+    check(tls['fingerprint'] in 'chrome firefox safari ios android edge random'.split())
+    peer=dict(address=u.hostname,port=u.port,users=[dict(id=str(uuid.UUID(u.username)),encryption='none')])
+    return dict(protocol='vless',settings=dict(vnext=[peer]),streamSettings=dict(network='tcp',security='tls',tlsSettings=tls))
+
+
+def site(value):
+    name = value.strip().rstrip('.').lower().encode('idna').decode()
+    check(len(name) <= 253 and all(re.fullmatch(r'[a-z0-9_-]{1,63}', part)
+                                   for part in name.split('.')))
+    return 'domain:' + name
+
+
+def iran(kind):
+    lines = Path(kind + '.txt').read_text().splitlines()
+    check(len(lines) > 100)
+    if kind == 'iran-ip':
+        return [str(ipaddress.IPv4Network(line)) for line in lines]
+    return ['domain:ir'] + [site(line) for line in lines if not line.endswith('.ir')]
+
+
+def compile_policy(cfg):
+    ports = cfg['inbounds']
+    check('8443' in ports and set(ports) <= {str(i) for i in range(8443, 8451)})
+    check(all(re.fullmatch(r'[\w -]{1,32}', name) and name.strip() for name in ports.values()))
+    check(re.fullmatch(r'[A-Za-z0-9_-][A-Za-z0-9_. -]{0,62}', cfg['filename']))
+    servers = [str(ipaddress.IPv4Address(x.strip())) for x in cfg['dns'].split(',')]
+    check(1 <= len(servers) <= 3)
+    outs = []
+    tags = set()
+    for item in cfg['outbounds']:
+        tag = item['tag']
+        check(re.fullmatch(r'[\w-]{1,32}', tag) and tag not in tags)
+        tags.add(tag)
+        outs.append(dict(outbound(item['link']), tag=tag))
+    check(outs and outs[0]['tag'] == 'default')
+    peer = outs[0]['settings']['vnext'][0]
+    cfg['target'] = f"{peer['address']}:{peer['port']}"
+    rules = []
+    if cfg['dnsRoute']:
+        check(cfg['dnsRoute'] in tags)
+        rules.append(dict(type='field', port='53', network='tcp,udp', outboundTag=cfg['dnsRoute']))
+    cache = {}
+    for entry in cfg['rules']:
+        kind, port, tag = entry['kind'], entry['port'], entry['tag']
+        check(tag in tags and (not port or port in ports))
+        rule = dict(type='field', outboundTag=tag)
+        if port:
+            rule['source'] = [f'10.{14+int(port)-8443}.0.0/24']
+        if kind in ('iran-ip', 'iran-sites'):
+            if kind not in cache:
+                cache[kind] = iran(kind)
+            rule['ip' if kind == 'iran-ip' else 'domain'] = cache[kind]
+        elif kind in ('sites', 'ip'):
+            values = entry['value'].split(',')
+            if kind == 'sites':
+                rule['domain'] = [site(v) for v in values]
+            else:
+                rule['ip'] = [str(ipaddress.ip_network(v.strip())) for v in values]
+        else:
+            check(kind == 'all')
+            rule['network'] = 'tcp,udp'
+        rules.append(rule)
+    ins = json.loads(Path('inbounds.json').read_text())
+    if cfg['rules']:
+        for inbound in ins:
+            inbound['sniffing']['routeOnly'] = True
+    return (dict(log=dict(loglevel='warning'), inbounds=ins, outbounds=outs,
+                 routing=dict(domainStrategy='AsIs', rules=rules)),
+            ''.join(f'push "dhcp-option DNS {s}"\n' for s in servers))

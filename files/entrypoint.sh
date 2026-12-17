@@ -86,37 +86,53 @@ iptables -t mangle -C PREROUTING -j OVPNKILL 2>/dev/null || iptables -t mangle -
 umask 077
 until test -s /data/current.json; do sleep 1; done
 iptables -P FORWARD DROP
-iptables -A INPUT ! -i tun0 -p tcp --dport 12345 -j DROP
-iptables -A INPUT ! -i tun0 -p udp --dport 12346 -j DROP
+iptables -A INPUT ! -i tun+ -p tcp --dport 12345 -j DROP
+iptables -A INPUT ! -i tun+ -p udp --dport 12346 -j DROP
 for pair in tcp:12345 udp:12346; do
- iptables -t mangle -A PREROUTING -i tun0 -p "${pair%:*}" -j TPROXY --tproxy-mark 0x1/0x1 --on-port "${pair#*:}"
+ iptables -t mangle -A PREROUTING -i tun+ -p "${pair%:*}" -j TPROXY --tproxy-mark 0x1/0x1 --on-port "${pair#*:}"
 done
-iptables -A INPUT -i tun0 -m mark ! --mark 1 -j DROP
+iptables -A INPUT -i tun+ -m mark ! --mark 1 -j DROP
 start_proxy(){
  xray run -c /data/current.json &
  proxy=$!
 }
 start_vpn(){
- rm -f /data/control.sock
- openvpn --config /opt/ovpn-server.conf --config /data/options.conf &
- vpn=$!
+ vpns=()
+ local ports=8443 port n
+ if [[ -s /data/ports ]]; then ports=$(cat /data/ports); fi
+ for port in $ports; do
+  [[ "$port" =~ ^(844[3-9]|8450)$ ]] || exit 1
+  n=$((port-8443))
+  rm -f "/data/control-$port.sock" "/data/status-$port.log"
+  openvpn --config /opt/ovpn-server.conf --config /data/options.conf \
+   --dev "tun$n" --port "$port" --setenv VPN_PORT "$port" \
+   --server "10.$((14+n)).0.0" 255.255.255.0 \
+   --management "/data/control-$port.sock" unix --status "/data/status-$port.log" 3 &
+  vpns+=("$!")
+ done
+}
+stop_all(){
+ kill "${vpns[@]}" "$proxy" 2>/dev/null || true
+ wait || true
 }
 start_proxy
 start_vpn
-trap 'kill "$vpn" "$proxy"; wait; exit' TERM INT
-while kill -0 "$proxy" "$vpn" 2>/dev/null; do
- if test -f /data/reload; then
-  mode=$(cat /data/reload)
-  rm -f /data/reload
+trap 'stop_all; exit' TERM INT
+while :; do
+ for pid in "$proxy" "${vpns[@]}"; do
+  if ! kill -0 "$pid" 2>/dev/null; then stop_all; exit 1; fi
+ done
+ if mv /data/reload /data/reloading 2>/dev/null; then
+  mode=$(cat /data/reloading)
+  rm -f /data/reloading
   kill "$proxy" || true
   wait "$proxy" || true
   start_proxy
   if test "$mode" = all; then
-   kill "$vpn" || true
-   wait "$vpn" || true
+   kill "${vpns[@]}" || true
+   wait "${vpns[@]}" || true
    start_vpn
   fi
  fi
  sleep 2
 done
-exit 1

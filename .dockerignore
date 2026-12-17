@@ -2,3 +2,9 @@ data
 tls
 .env
 images.tar
+.git
+.idea
+*.zip
+*.ovpn
+*.key
+*.crt

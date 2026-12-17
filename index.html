@@ -2,7 +2,7 @@
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23090d12'/%3E%3Cpath fill='%2361ecc5' d='M4 6h6l6 14 6-14h6L19 27h-6Z'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
   <title>VanessaVPN · Gateway</title>
   <style>
     :root {
@@ -982,6 +982,54 @@
       font: 13px/1.5 monospace;
       word-break: break-all;
     }
+    dialog:has(#network) {
+      width: min(590px, 94%);
+    }
+    #entries {
+      counter-reset: entry;
+    }
+    #entries fieldset {
+      margin: 16px 0;
+      padding: 16px;
+      background: #0d131b;
+      border: 1px solid #293541;
+      border-radius: 12px;
+      counter-increment: entry;
+    }
+    #entries strong:before {
+      content: counter(entry, decimal-leading-zero);
+      color: var(--mint);
+    }
+    #entries .pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    #entries label {
+      min-width: 0;
+      margin-top: 10px;
+    }
+    #entries textarea {
+      min-height: 84px;
+    }
+    #addEntry {
+      color: var(--mint);
+    }
+    .member {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .member input {
+      width: 17px;
+      height: 17px;
+      margin: 0;
+      accent-color: var(--mint);
+    }
+    .quick,
+    .actions {
+      flex-wrap: wrap;
+    }
   </style>
   <body>
     <div id="boot">
@@ -1110,6 +1158,7 @@
               <option>Offline</option>
               <option>Expired</option>
               <option>Quota reached</option>
+              <option>Suspended</option>
             </select>
             <button class="primary" onclick="navigate(edit)">
               <i data-icon="plus"></i>Add user
@@ -1533,6 +1582,7 @@
         }
       }
       function statusOf(r) {
+        if (!r.ports) return "Suspended";
         if (r.expire_ts && r.expire_ts <= state.now) return "Expired";
         if (r.blocked) return "Quota reached";
         return state.up ? (r.active ? "Online" : "Offline") : "Unknown";
@@ -1628,7 +1678,25 @@
       function preferences() {
         menu(
           "Settings",
-          option("route", "Connection", "VLESS outbound and DNS", "config") +
+          option("route", "Outbounds", "Manage VLESS connections", "config") +
+            option(
+              "activity",
+              "Routing table",
+              "Domains, IPs and Iran lists",
+              "rules",
+            ) +
+            option(
+              "users",
+              "Inbounds",
+              "OpenVPN listeners and ports",
+              "inbounds",
+            ) +
+            option(
+              "download",
+              "DNS & profile",
+              "Resolvers, DNS route and filename",
+              "dns",
+            ) +
             option("settings", "Panel path", esc(state.path), "path") +
             option(
               "lock",
@@ -1636,13 +1704,22 @@
               "Manage your sign-in credentials",
               "admin",
             ),
-          (key) => ({ config: settings, path: pathSettings, admin })[key](),
+          (key) =>
+            ({
+              config: settings,
+              rules: () => settings("rules"),
+              inbounds: () => settings("inbounds"),
+              dns: () => settings("dns"),
+              path: pathSettings,
+              admin,
+            })[key](),
         );
       }
       function rowActions(r) {
         const actions = [
           ["edit", "edit", "Edit user"],
           ["profile", "download", "Download profile"],
+          ["subscription", "activity", "Subscription link"],
           ["reset", "reset", "Reset usage"],
           ...(r.active ? [["kick", "exit", "Disconnect"]] : []),
           ["delete", "trash", "Delete user"],
@@ -1666,7 +1743,8 @@
           msg("This user no longer exists.");
           return goBack();
         }
-        if (op === "profile") return downloadProfile();
+        if (op === "subscription") return subscription(name);
+        if (op === "profile") return downloadProfile(r);
         if (op === "edit") return edit(r);
         const labels = {
           reset: "Reset usage",
@@ -1696,6 +1774,8 @@
         $("form").onsubmit = async (e) => {
           e.preventDefault();
           const d = Object.fromEntries(new FormData(e.target));
+          if (["add", "edit"].includes(op))
+            d.ports = new FormData(e.target).getAll("ports");
           if (d.mode === "fixed") d.expiry = fixedExpiry();
           try {
             await post("change", { op, ...d }, e.submitter);
@@ -1717,12 +1797,20 @@
           }
         };
       }
-      function downloadProfile() {
+      function downloadProfile(user) {
+        const allowed = Object.entries(state.inbounds).filter(
+          ([port]) => !user || user.ports.split(",").includes(port),
+        );
+        if (!allowed.length) {
+          msg("Assign an inbound first.");
+          return goBack();
+        }
         if (!state.users.length)
           return msg("Add a user before downloading a profile.");
         openDialog(
           "Download profile",
           `
+          <label>Inbound<select name="port">${allowed.map(([port, name]) => `<option value="${port}">${esc(name)} · TCP ${port}</option>`).join("")}</select></label>
           <p>All users share this profile and private key. Give it only to trusted users. Each person signs in with their own username and password.</p>
           <p class="bad" id="err" role="alert"></p>
           <div class="actions row"><button class="primary">Download .ovpn</button></div>`,
@@ -1748,7 +1836,7 @@
               throw Error();
             const link = document.createElement("a");
             link.href = URL.createObjectURL(await res.blob());
-            link.download = "VanessaVPN.ovpn";
+            link.download = state.filename + ".ovpn";
             document.body.append(link);
             link.click();
             link.remove();
@@ -1772,6 +1860,14 @@
           `
  <label>Username<input required name="name" pattern="[a-zA-Z0-9_\\-]{1,32}" value="${esc(r?.username || "")}" autocomplete="off" ${r ? "readonly" : ""}></label>
  <label>${r ? "New password (optional)" : "Password"}<input type="password" name="password" minlength="10" maxlength="100" placeholder="10+ ASCII characters, no spaces" autocomplete="new-password" ${r ? "" : "required"}></label>
+ <label>Inbound access</label>
+ ${Object.entries(state.inbounds)
+   .map(
+     ([port, name]) =>
+       `<label class="member"><input type="checkbox" name="ports" value="${port}" ${(r?.ports ?? "8443").split(",").includes(port) ? "checked" : ""}>${esc(name)} · TCP ${port}</label>`,
+   )
+   .join("")}
+ <small>Uncheck all to suspend access.</small>
  <label>Data limit (GiB)<input name="limit" type="number" step="any" min="0" value="${(r?.vol_limit || 0) / 2 ** 30}"></label><small>Use 0 for unlimited data.</small>
  <label>Expiry<select name="mode" id="mode" onchange="toggleMode()">
  <option value="days">Days from first connection</option>
@@ -1811,38 +1907,218 @@
             location.origin + normalized($("path").value));
         $("path").oninput();
       }
-      async function settings() {
-        show(
-          "config",
-          "Connection settings",
+      function subscription(name) {
+        openDialog(
+          "Subscription · " + name,
           `
- <p>Current outbound · ${esc(state.target)}</p><label>VLESS link<textarea name="link" placeholder="Loading active link…" autocomplete="off" spellcheck="false" required readonly></textarea></label>
- <small>TCP with TLS. Saving restarts the proxy.</small>
- <label>DNS servers<input name="dns" required value="${esc(state.dns)}"></label>
- <small>Enter up to three comma-separated IPv4 addresses. DNS changes reconnect all users.</small>`,
+          <p>Anyone with this private link can see usage, limits and expiry. Creating a link replaces the previous one.</p>
+          <label>Account URL<input id="subUrl" readonly placeholder="Create a link to share"></label>
+          <div class="row actions"><button type="button" class="flat" id="revoke">Revoke</button>
+          <button type="button" class="flat" id="copySub" disabled>Copy</button>
+          <button class="primary">Create link</button></div><p id="err" role="status"></p>`,
         );
-        const link = $("form").elements.link;
-        const save = $("form").querySelector("button.primary");
-        save.disabled = true;
+        const field = $("subUrl");
+        async function issue(revoke) {
+          try {
+            const response = await fetch("subscription", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name, revoke }),
+            });
+            if (!response.ok) throw Error();
+            field.value = (await response.json()).url;
+            if (!field.isConnected) return;
+            $("copySub").disabled = revoke;
+            $("err").textContent = revoke
+              ? "Link revoked."
+              : "Copy this link before closing.";
+            if (!revoke) field.select();
+          } catch {
+            if (field.isConnected)
+              $("err").textContent = "Unable to update link.";
+          }
+        }
+        $("form").onsubmit = (e) => {
+          e.preventDefault();
+          issue(false);
+        };
+        $("revoke").onclick = () => issue(true);
+        $("copySub").onclick = async () => {
+          field.select();
+          try {
+            await navigator.clipboard.writeText(field.value);
+            msg("Link copied");
+          } catch {
+            msg("Copy the selected link manually.");
+          }
+        };
+      }
+
+      function choices(items, selected) {
+        return Object.entries(items)
+          .map(
+            ([v, label]) =>
+              `<option value="${esc(v)}" ${selected === v ? "selected" : ""}>${esc(label)}</option>`,
+          )
+          .join("");
+      }
+
+      async function settings(section = "outbounds") {
+        const titles = {
+          outbounds: "Outbounds",
+          rules: "Routing table",
+          inbounds: "Inbounds",
+          dns: "DNS & profile",
+        };
+        openDialog(titles[section], '<p id="loading">Loading settings…</p>');
+        const loading = $("loading");
+        $("form").onsubmit = (e) => e.preventDefault();
+        let cfg;
         try {
-          const res = await fetch("connection", {
-            cache: "no-store",
-            signal: AbortSignal.timeout(10000),
-          });
+          const res = await fetch("connection", { cache: "no-store" });
           if (res.status === 401) return location.reload();
           if (!res.ok) throw Error();
-          const cfg = await res.json();
-          if (!link.isConnected) return;
-          link.value = cfg.link;
-          link.placeholder = "vless://";
-          link.readOnly = false;
-          save.disabled = false;
+          cfg = await res.json();
         } catch {
-          if (!link.isConnected) return;
-          link.placeholder = "Link unavailable";
-          $("err").textContent =
-            "Unable to load the active link. Reopen settings to retry.";
+          loading.textContent = "Unable to load settings.";
+          return;
         }
+        if (!loading.isConnected) return;
+        const tags = Object.fromEntries(
+          cfg.outbounds.map((o) => [o.tag, o.tag]),
+        );
+        const ports = {
+          "": "All inbounds",
+          ...Object.fromEntries(
+            Object.entries(cfg.inbounds).map(([port, name]) => [
+              port,
+              name + " · " + port,
+            ]),
+          ),
+        };
+        const kinds = {
+          sites: "Domains",
+          ip: "IPs / CIDRs",
+          "iran-sites": "Iranian sites",
+          "iran-ip": "Iranian IPs",
+          all: "All traffic",
+        };
+        const hints = {
+          outbounds:
+            "Unmatched traffic uses default. Add named VLESS links over TCP with TLS. Remove references in routing and DNS before deleting an outbound.",
+          inbounds:
+            "Each listener has its own TCP port. Assign members in Edit user. Adding or removing a port reconnects all users.",
+          rules:
+            "First match wins after any DNS override. Domains include subdomains. Separate entries with commas. Unmatched traffic uses default.",
+          dns: "Plain DNS (TCP and UDP port 53) can use a dedicated outbound before other rules. Changing resolver addresses reconnects users.",
+        };
+        openDialog(
+          titles[section],
+          `<div id="network"><p>${hints[section]}</p><div id="entries"></div>
+          <button type="button" class="flat" id="addEntry">${icon("plus")} Add ${{ outbounds: "outbound", rules: "rule", inbounds: "inbound" }[section] || ""}</button>
+          <p class="bad" role="alert" id="err"></p>
+          <div class="row actions"><button type="button" class="flat" onclick="goBack()">Cancel</button><button class="primary">Save changes</button></div></div>`,
+        );
+        const entries = $("entries");
+        const rows = () => Array.from(entries.children);
+        function append(item = {}) {
+          const row = document.createElement("fieldset");
+          const fixed =
+            (item.tag === "default" && section === "outbounds") ||
+            (item.port === "8443" && section === "inbounds");
+          let fields;
+          if (section === "outbounds") {
+            fields = `<label>Name<input name="tag" required maxlength="32" value="${esc(item.tag || "")}" ${fixed ? "readonly" : ""} placeholder="e.g. warp"></label>
+            <label>VLESS link<textarea required name="link" autocomplete="off" spellcheck="false" placeholder="vless://">${esc(item.link || "")}</textarea></label>`;
+          } else if (section === "inbounds") {
+            const available = Array.from({ length: 8 }, (_, i) =>
+              String(8443 + i),
+            ).filter((p) => !rows().some((r) => r.elements.port.value === p));
+            if (!available.length) return msg("All eight ports are in use.");
+            fields = `<div class="pair"><label>Name<input name="name" required maxlength="32" value="${esc(item.name || "")}"></label>
+            <label>TCP port<select name="port" ${fixed ? "disabled" : ""}>${choices(Object.fromEntries(available.map((p) => [p, p])), item.port)}</select></label></div>`;
+          } else {
+            fields = `<div class="pair"><label>Inbound<select name="port">${choices(ports, item.port || "")}</select></label>
+            <label>Match<select name="kind">${choices(kinds, item.kind)}</select></label></div>
+            <label>Destinations<input name="value" value="${esc(item.value || "")}"></label>
+            <label>Outbound<select name="tag">${choices(tags, item.tag)}</select></label>`;
+          }
+          row.innerHTML =
+            `<div class="row between"><strong></strong><div class="row">
+          ${section === "rules" ? '<button type="button" class="flat" title="Move up">↑</button><button type="button" class="flat" title="Move down">↓</button>' : ""}
+          ${fixed ? "" : '<button type="button" class="flat" title="Remove">' + icon("trash") + "</button>"}</div></div>` +
+            fields;
+          entries.append(row);
+          if (!fixed)
+            row.querySelector('[title="Remove"]').onclick = () => row.remove();
+          if (section === "rules") {
+            row.querySelector('[title="Move up"]').onclick = () => {
+              if (row.previousElementSibling)
+                entries.insertBefore(row, row.previousElementSibling);
+            };
+            row.querySelector('[title="Move down"]').onclick = () => {
+              if (row.nextElementSibling)
+                entries.insertBefore(row.nextElementSibling, row);
+            };
+            const { kind, value } = row.elements;
+            kind.onchange = () => {
+              value.required = ["sites", "ip"].includes(kind.value);
+              value.parentElement.hidden = !value.required;
+              value.placeholder =
+                kind.value === "sites"
+                  ? "example.org, example.net"
+                  : "192.0.2.0/24, 198.51.100.1";
+            };
+            kind.onchange();
+          }
+        }
+        if (section === "dns") {
+          $("addEntry").hidden = true;
+          entries.innerHTML = `<label>DNS servers<input name="dns" required value="${esc(cfg.dns)}"></label><small>Up to three IPv4 addresses, comma-separated.</small>
+          <label>DNS outbound<select name="dnsRoute">${choices({ "": "Follow routing table", ...tags }, cfg.dnsRoute)}</select></label>
+          <label>OpenVPN filename<input name="filename" required maxlength="63" value="${esc(cfg.filename)}"></label><small>The .ovpn extension is added automatically.</small>`;
+        } else {
+          if (section === "inbounds")
+            Object.entries(cfg.inbounds).forEach(([port, name]) =>
+              append({ port, name }),
+            );
+          else cfg[section].forEach(append);
+          $("addEntry").onclick = () => {
+            append();
+            entries.lastElementChild?.scrollIntoView({ block: "nearest" });
+          };
+        }
+        $("form").onsubmit = async (e) => {
+          e.preventDefault();
+          const out = { ...cfg };
+          const values = rows().map((row) =>
+            Object.fromEntries(
+              Array.from(row.elements || [])
+                .filter((f) => f.name)
+                .map((f) => [f.name, f.value.trim()]),
+            ),
+          );
+          if (section === "dns") {
+            Object.assign(out, Object.fromEntries(new FormData(e.target)));
+            out.filename = out.filename.trim().replace(/\.ovpn$/i, "");
+          } else if (section === "inbounds") {
+            out.inbounds = Object.fromEntries(
+              values.map((v) => [v.port, v.name]),
+            );
+            if (Object.keys(out.inbounds).length !== values.length)
+              return ($("err").textContent = "Choose distinct ports.");
+          } else out[section] = values;
+          try {
+            await post("change", { op: "config", ...out }, e.submitter);
+            if (entries.isConnected) goBack();
+            msg("Changes saved");
+            await refresh();
+          } catch {
+            if (entries.isConnected)
+              $("err").textContent =
+                "Check names, destinations, links and references to removed entries. Iran lists must be installed for Iran rules.";
+          }
+        };
       }
       function admin() {
         show(
