@@ -13,7 +13,7 @@ test "$src" != "$PWD" || { echo "Run the updater from a separate checkout." >&2;
 docker build -t openvpn-gateway/panel:1.4.0 -f "$src/Panel" "$src"
 backup=$(mktemp -d "$HOME/vanessa-panel-backup.XXXXXXXX")
 echo "Backup directory: $backup"
-for file in Panel app.py routing.py index.html account.html compose.yaml; do
+for file in Panel app.py routing.py index.html account.html logs.py compose.yaml; do
   if [ -f "$file" ]; then cp -p "$file" "$backup/"; fi
 done
 cp -p data/settings "$backup/"
@@ -24,7 +24,7 @@ with sqlite3.connect("file:data/users.db?mode=ro",uri=True) as db,sqlite3.connec
     db.backup(out)
     assert out.execute("pragma integrity_check").fetchone()[0]=="ok"
 PY
-for file in Panel app.py routing.py index.html account.html compose.yaml; do
+for file in Panel app.py routing.py index.html account.html logs.py compose.yaml; do
   install -m 600 "$src/$file" "$file.new"
   mv "$file.new" "$file"
 done

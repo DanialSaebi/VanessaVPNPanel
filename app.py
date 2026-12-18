@@ -2,10 +2,23 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 from routing import settings,compile_policy,check
 from cryptography.fernet import Fernet, InvalidToken
+import logging
 import os,json,time,sqlite3,secrets,hashlib,hmac,threading,socket,re,subprocess
 from pathlib import Path
 
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+logging.basicConfig(level=logging.INFO,format="%(levelname)s | %(message)s")
+logging.addLevelName(logging.WARNING,"WARN")
+log=logging.getLogger("panel")
+
+# Never include request fields, paths, exception text or credentials in logs.
+CHANGES={
+    'add':'User created','edit':'User updated','delete':'User removed',
+    'kick':'Disconnect requested','reset':'Usage reset','admin':'Admin password updated',
+    'path':'Panel address updated','config':'Network configuration saved',
+    'filename':'Profile filename updated'
+}
+
 os.umask(0o077)
 os.chdir('/data')
 domain=os.environ['DOMAIN']
@@ -80,7 +93,7 @@ def manage(cmd):
                 sock.connect(f'control-{port}.sock')
                 sock.sendall((cmd+'\nquit\n').encode())
                 sock.makefile().read()
-        except OSError:pass
+        except OSError:log.warning("VPN control socket unavailable on port %s",port if re.fullmatch(r"[0-9]{4}",port) else "unknown")
 
 def live():
     rows={}
@@ -100,13 +113,18 @@ def live():
 def blocked(r,n):
     return not r['ports'] or (r['expire_ts'] and r['expire_ts']<=time.time()) or (r['vol_limit'] and r['vol_used']+n>=r['vol_limit'])
 def enforce():
+    failing=False
     while True:
         time.sleep(4)
         try:
             for name,n in live()[0].items():
                 row=sql('select * from users where username=?',name)
                 if re.fullmatch('[A-Za-z0-9_-]+',name) and (not row or blocked(row[0],n)):manage('kill '+name)
-        except Exception:print('quota check failed')
+            if failing:log.info("Quota checks resumed")
+            failing=False
+        except Exception:
+            if not failing:log.error("Quota check failed")
+            failing=True
 sessions={}
 attempts={}
 lock=threading.Lock()
@@ -200,6 +218,13 @@ def change(d):
     else:check(op=='kick')
     if op in ('delete','edit','kick'):manage('kill '+name)
 PAGES={'overview','users','subscriptions','inbounds','outbounds','routing','dns','settings','panel-path','security'}
+
+class PanelServer(ThreadingHTTPServer):
+    def handle_error(self,request,client_address):
+        import sys
+        error=sys.exc_info()[0]
+        if not issubclass(error,(ConnectionError,TimeoutError)):
+            log.error("Request failed (%s)",error.__name__)
 
 class Handler(BaseHTTPRequestHandler):
     timeout=8
@@ -297,12 +322,14 @@ class Handler(BaseHTTPRequestHandler):
                     if len(tries)>=6:return self.send({},429)
                     if not hmac.compare_digest(digest(d['password']),Path('admin').read_text()) or d['name']!='admin':
                         tries.append(now)
+                        log.warning("Admin sign-in rejected" if len(tries)<6 else "Admin sign-in rate limit reached")
                         return self.send({},401)
                     attempts.pop(ip,None)
                     for key in list(sessions):
                         if sessions[key]<now:del sessions[key]
                     token=secrets.token_urlsafe(32)
                     sessions[token]=now+28800
+                    log.info("Admin signed in")
                     return self.send(cookie=token)
                 if sessions.get(self.token(),0)<now:return self.send({},401)
                 if self.path=='/profile':
@@ -312,13 +339,28 @@ class Handler(BaseHTTPRequestHandler):
                     key=None if d.get('revoke') else hashlib.sha256(token.encode()).hexdigest()
                     access=bool(key and d.get('access') is True)
                     check(sql('update users set subscription=?,share_access=? where username=? and (not ? or vpn_secret is not null) returning username',key,access,d['name'],access))
+                    log.info("Subscription revoked" if not key else "Full subscription created" if access else "Status subscription created")
                     return self.send(dict(url=f'https://{domain}:9443/sub/{token}' if key else ''))
                 if self.path=='/logout':
+                    log.info("Admin signed out")
                     sessions.pop(self.token(),None)
                     return self.send(cookie='')
                 check(self.path=='/change')
                 change(d)
+                log.info(CHANGES[d['op']])
                 self.send()
-        except Exception:self.send({},400)
+        except (ConnectionError,TimeoutError):
+            return
+        except (ValueError,TypeError,KeyError,IndexError,sqlite3.IntegrityError):
+            log.warning("Request rejected (invalid input or conflicting record)")
+            self.send({},400)
+        except subprocess.CalledProcessError:
+            log.error("Configuration or password command failed")
+            self.send({},400)
+        except Exception as error:
+            log.error("Operation failed (%s)",type(error).__name__)
+            self.send({},500)
 threading.Thread(target=enforce,daemon=True).start()
-ThreadingHTTPServer(('0.0.0.0',8080),Handler).serve_forever()
+server=PanelServer(('0.0.0.0',8080),Handler)
+log.info("Panel ready")
+server.serve_forever()

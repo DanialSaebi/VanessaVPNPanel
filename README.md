@@ -22,6 +22,19 @@ An English-language admin panel for an OpenVPN gateway with multiple VLESS outbo
 - New and updated VPN passwords are also encrypted with a Fernet key at `data/subscription.key`. Keep that key private and back it up with the database. Older password hashes cannot be reversed. Re-enter the password in **Edit user** before issuing a full link. Suspended, expired or over-quota accounts cannot fetch credentials or profiles.
 - Keep the data and TLS directories, transfer archives, private keys, and environment files outside Git. Test policy changes with `python3 -m unittest`.
 
+## Read gateway logs
+
+Run these commands from the installed gateway directory with Python 3.9+ and Tehran timezone data.
+
+```sh
+python3 logs.py                 # Recent events across services
+python3 logs.py -f              # Follow live events
+python3 logs.py --errors -f     # Warnings and errors only
+python3 logs.py -n 500 openvpn  # VPN and Xray, last 500 raw lines
+```
+
+The summary shows Tehran time, service, level and a short description. It filters routine traffic and groups consecutive identical warnings or errors within a second. It reads Docker's existing log buffer and creates no separate log file. Unknown messages may be omitted. For troubleshooting, use `docker compose logs --tail 100` privately. Raw service logs may contain client IPs, domains and request paths.
+
 ## Update an existing 1.3 gateway
 
 Run `sh update-panel.sh /opt/openvpn-chain` from a separate checkout on the host. This builds the panel, backs up the old panel files and user database under the current user's home directory, then recreates only the panel. Keep backups private. The host needs Python 3 and Docker Compose. Review local changes to the Compose file before updating.
