@@ -54,13 +54,13 @@ curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/me
 سرور خام
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/get.sh | sh -s -- --version 1.8.1
+curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/get.sh | sh -s -- --version 1.8.2
 ```
 
 پنل نصب‌شده
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/up.sh | sh -s -- --version 1.8.1
+curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/up.sh | sh -s -- --version 1.8.2
 ```
 
 ### ایمیج‌های آماده
@@ -90,6 +90,12 @@ curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/up
 ## مسیریابی
 
 گروه‌های دامنه را در **Domain groups** ویرایش کنید. در **Routing table** از قسمت **Match** گروه و سپس خروجی را انتخاب کنید. قوانین اختصاصی را بالاتر از **All traffic** قرار دهید.
+
+برای دریافت یا به‌روزرسانی فهرست آی‌پی‌ها و دامنه‌های ایران، دستور زیر را با کاربر root اجرا کنید. هر دو فهرست پیش از جایگزینی بررسی می‌شوند. برای اعمال تغییرات روی قوانین فعال، تنظیمات مسیریابی را دوباره ذخیره کنید.
+
+```sh
+sh /opt/VanessaVPNPanel/update-iran.sh
+```
 
 ## بیلد و لاگ
 

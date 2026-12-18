@@ -54,13 +54,13 @@ Use **9** in the menu or pass `--version` to the appropriate script. Replace `1.
 Fresh server
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/get.sh | sh -s -- --version 1.8.1
+curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/get.sh | sh -s -- --version 1.8.2
 ```
 
 Existing panel
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/up.sh | sh -s -- --version 1.8.1
+curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/up.sh | sh -s -- --version 1.8.2
 ```
 
 ### Prebuilt images
@@ -90,6 +90,12 @@ To migrate, copy the ZIP to `/opt` on the new server and choose **5**. Restore o
 ## Routing
 
 Edit **Domain groups**. In **Routing table**, select a group under **Match**, choose its outbound and save. Put specific rules above **All traffic**.
+
+To download or refresh the Iranian IP and domain lists, run the command below as root. Both downloads are validated before replacing the existing lists. Save the routing configuration again to apply changes to active rules.
+
+```sh
+sh /opt/VanessaVPNPanel/update-iran.sh
+```
 
 ## Rebuild and logs
 

@@ -82,7 +82,7 @@ def install():
         Path(folder).mkdir(exist_ok=True)
         Path(folder).chmod(0o700)
     if iran == "y" and subprocess.call(["sh","update-iran.sh"]):
-        print("Iran lists unavailable. Retry later with sh update-iran.sh")
+        print("Iran lists unavailable. Retry with sh /opt/VanessaVPNPanel/update-iran.sh")
     env = dict(os.environ, DOMAIN=domain, PANEL_PORT=str(panel), VPN_BASE=str(base), VPN_RANGE=f"{base}-{base+7}")
     subprocess.run(["sh","build.sh"], env=env, check=True)
     Path(".env").write_text(f"DOMAIN={domain}\nPANEL_PORT={panel}\nVPN_BASE={base}\nVPN_RANGE={base}-{base+7}\n")

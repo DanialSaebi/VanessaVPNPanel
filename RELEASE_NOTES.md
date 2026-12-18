@@ -1,8 +1,9 @@
-## VanessaVPNPanel v1.8.1
+## VanessaVPNPanel v1.8.2
 
-- Accept VLESS TCP/TLS links with an explicit `headerType=none` in the setup wizard and outbound settings.
-- Validate the link at step 2 and show separate errors for DNS, profile filename and Xray validation.
+- Fix Iran IP and domain list validation during installation and manual refresh.
+- Include the corrected refresh script when upgrading existing installations.
+- Keep existing lists when a download fails validation.
 
-For an unfinished setup, run `vanessa` and choose **2**, then reload the panel. You can also finish setup on v1.8.0 by omitting the optional `headerType=none` parameter.
+If you selected Iran lists during an earlier installation and the download failed, update with `vanessa` option **2**, then run `sh /opt/VanessaVPNPanel/update-iran.sh` as root. No reinstall is needed.
 
-[English guide](https://github.com/DanialSaebi/VanessaVPNPanel/blob/v1.8.1/README.md) · [راهنمای فارسی](https://github.com/DanialSaebi/VanessaVPNPanel/blob/v1.8.1/README.fa.md)
+[English guide](https://github.com/DanialSaebi/VanessaVPNPanel/blob/v1.8.2/README.md) · [راهنمای فارسی](https://github.com/DanialSaebi/VanessaVPNPanel/blob/v1.8.2/README.fa.md)
