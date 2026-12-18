@@ -9,6 +9,9 @@ test -f data/users.db && test -f data/settings && test -f .env || {
   exit 1
 }
 test "$src" != "$PWD" || { echo "Run the updater from a separate checkout." >&2; exit 1; }
+mkdir -p files
+cp "$src/edge.sh" edge.sh
+cp "$src/files/events.awk" files/events.awk
 # Build before touching live files. The existing VPN and edge keep running.
 docker build -t openvpn-gateway/panel:1.4.0 -f "$src/Panel" "$src"
 backup=$(mktemp -d "$HOME/vanessa-panel-backup.XXXXXXXX")

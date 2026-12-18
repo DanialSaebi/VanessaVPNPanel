@@ -2,12 +2,15 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 from routing import settings,compile_policy,check
 from cryptography.fernet import Fernet, InvalidToken
-import logging
+import logging,sys
 import os,json,time,sqlite3,secrets,hashlib,hmac,threading,socket,re,subprocess
 from pathlib import Path
 
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
-logging.basicConfig(level=logging.INFO,format="%(levelname)s | %(message)s")
+logging.basicConfig(level=logging.INFO,format="%(asctime)s | %(levelname)s | %(message)s",datefmt="%Y-%m-%d %H:%M:%S")
+def fatal(kind,error,trace):
+    log.error("Panel stopped (%s at line %d)",kind.__name__,trace.tb_lineno if trace else 0)
+sys.excepthook=fatal
 logging.addLevelName(logging.WARNING,"WARN")
 log=logging.getLogger("panel")
 
@@ -22,6 +25,9 @@ CHANGES={
 os.umask(0o077)
 os.chdir('/data')
 domain=os.environ['DOMAIN']
+panel_port=int(os.environ.get('PANEL_PORT','9443'))
+origin='https://'+domain+('' if panel_port==443 else f':{panel_port}')
+vpn_base=int(os.environ.get('VPN_BASE','8443'))
 def write(name,value):
     p=Path(name+'.tmp')
     p.write_text(value)
@@ -40,6 +46,11 @@ def sql(query,*args):
         with db:return [dict(r) for r in db.execute(query,args)]
     finally:db.close()
 TEHRAN=ZoneInfo('Asia/Tehran')
+sql("""create table if not exists users(
+    username text primary key, pass text not null, vol_limit integer not null default 0,
+    vol_used integer not null default 0, expire_ts integer not null default 0,
+    created_ts integer not null default 0,last_connect integer default 0,
+    last_disconnect integer default 0,last_ip text default '')""")
 columns={r['name'] for r in sql('pragma table_info(users)')}
 for column in ('duration_days','activated_ts'):
     if column not in columns:
@@ -68,22 +79,42 @@ def configure(cfg,mode):
     config,options=compile_policy(cfg)
     write('test.json',json.dumps(config))
     subprocess.run(['/xray','run','-test','-c','test.json'],capture_output=True,check=True,timeout=10)
-    Path('test.json').replace('current.json')
     write('options.conf',options)
     write('ports',' '.join(cfg['inbounds']))
     write('settings',json.dumps(cfg))
+    Path('test.json').replace('current.json')
     if mode:
         try:
             if Path('reload').read_text()=='all':mode='all'
         except FileNotFoundError:pass
         write('reload',mode)
 
-if not Path('settings').exists():
+if not Path('settings').exists() and not Path('original.json').exists():
+    write('setup','pending')
+    configure(dict(outbounds=[dict(tag='default',link='')],dns='1.1.1.1,8.8.8.8',
+                   inbounds={'8443':'Main'},rules=[],dnsRoute='',filename='VanessaVPN'),False)
+elif not Path('settings').exists():
     peer=json.loads(Path('original.json').read_text())['outbounds'][0]['settings']['vnext'][0]
     link='vless://{}@{}:{}?security=tls&type=tcp&fp=chrome&alpn=h2%2Chttp%2F1.1&encryption=none'.format(peer['users'][0]['id'],peer['address'],peer['port'])
     configure(dict(outbounds=[dict(tag='default',link=link)],dns='1.1.1.1,8.8.8.8',
                    inbounds={'8443':'Main'},rules=[],dnsRoute='',filename='VanessaVPN'),False)
     Path('original.json').unlink()
+
+def finish_setup(data):
+    check(Path('setup').exists())
+    password=data['password']
+    check(14<=len(password)<=128)
+    new_hash=digest(password)
+    cfg=settings()
+    cfg['outbounds']=[dict(tag='default',link=data['link'].strip())]
+    cfg['dns']=data['dns'].strip() or '1.1.1.1,8.8.8.8'
+    cfg['filename']=data['filename'].strip() or 'VanessaVPN'
+    configure(cfg,'all')
+    write('admin',new_hash)
+    Path('initial').unlink(missing_ok=True)
+    Path('setup').unlink()
+    sessions.clear()
+    log.info("Setup complete")
 
 def manage(cmd):
     for port in settings()['inbounds']:
@@ -133,7 +164,7 @@ def profile(port):
     return f"""client
 dev tun
 proto tcp-client
-remote {domain} {port}
+remote {domain} {vpn_base+int(port)-8443}
 resolv-retry infinite
 persist-key
 persist-tun
@@ -287,7 +318,7 @@ class Handler(BaseHTTPRequestHandler):
             status='Suspended' if not allowed else 'Expired' if r['expire_ts'] and r['expire_ts']<=time.time() else 'Quota reached' if blocked(r,n) else ('Online' if r['username'] in online else 'Available' if healthy else 'Status unavailable')
             return self.send(dict(username=r['username'],status=status,used=r['vol_used']+n,
                                   limit=r['vol_limit'],expiry=r['expire_ts'],days=r['duration_days'],
-                                  last=r['last_connect'],filename=cfg['filename'],ports=allowed if enabled else {}))
+                                  last=r['last_connect'],filename=cfg['filename'],vpnBase=vpn_base,ports=allowed if enabled else {}))
         if not self.route():return
         if self.path=='/' or self.path[1:] in PAGES:return self.send(Path('/index.html').read_text(),mime='text/html; charset=utf-8')
         if sessions.get(self.token(),0)<time.time():return self.send({},401)
@@ -304,10 +335,10 @@ class Handler(BaseHTTPRequestHandler):
         cfg=settings()
         cfg['revision']=str(Path('settings').stat().st_mtime_ns)
         del cfg['outbounds'],cfg['rules']
-        self.send(dict(**cfg,path=panel_path()+"/",now=int(time.time()),domain=domain,users=users,up=healthy,initial=Path('initial').exists()))
+        self.send(dict(**cfg,setup=Path('setup').exists(),vpnBase=vpn_base,path=panel_path()+"/",now=int(time.time()),domain=domain,users=users,up=healthy,initial=Path('initial').exists()))
     def do_POST(self):
         if not self.route():return
-        if self.headers.get('Origin')!='https://'+domain+':9443' or self.headers.get('Content-Type')!='application/json':return self.send({},403)
+        if self.headers.get('Origin')!=origin or self.headers.get('Content-Type')!='application/json':return self.send({},403)
         try:
             size=int(self.headers['Content-Length'])
             check(0<size<=131072)
@@ -332,6 +363,11 @@ class Handler(BaseHTTPRequestHandler):
                     log.info("Admin signed in")
                     return self.send(cookie=token)
                 if sessions.get(self.token(),0)<now:return self.send({},401)
+                if self.path=='/setup':
+                    finish_setup(d)
+                    return self.send(cookie='')
+                if Path('setup').exists() and self.path!='/logout':
+                    return self.send({},409)
                 if self.path=='/profile':
                     return self.send(profile(d.get('port','8443')),mime='application/x-openvpn-profile')
                 if self.path=='/subscription':
@@ -340,7 +376,7 @@ class Handler(BaseHTTPRequestHandler):
                     access=bool(key and d.get('access') is True)
                     check(sql('update users set subscription=?,share_access=? where username=? and (not ? or vpn_secret is not null) returning username',key,access,d['name'],access))
                     log.info("Subscription revoked" if not key else "Full subscription created" if access else "Status subscription created")
-                    return self.send(dict(url=f'https://{domain}:9443/sub/{token}' if key else ''))
+                    return self.send(dict(url=f'{origin}/sub/{token}' if key else ''))
                 if self.path=='/logout':
                     log.info("Admin signed out")
                     sessions.pop(self.token(),None)

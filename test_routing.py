@@ -47,3 +47,10 @@ class PolicyTest(unittest.TestCase):
                              ('rules', [dict(kind='all', port='8445', tag='second')])]:
             with self.subTest(field=field), self.assertRaises(ValueError):
                 compile_policy({**self.cfg, field: value})
+
+    def test_skip_outbound(self):
+        self.cfg['outbounds'] = [dict(tag='default', link='')]
+        config, _ = compile_policy(self.cfg)
+        self.assertEqual(config['outbounds'], [
+            dict(tag='default',protocol='blackhole',settings={})])
+        self.assertEqual(self.cfg['target'], 'No outbound configured')

@@ -908,7 +908,7 @@
       width: 16px;
       color: #7be8d5;
     }
-    .protocol span {
+    .protocol span:empty {
       width: 1px;
       height: 14px;
       background: #a0cad242;
@@ -1498,7 +1498,7 @@
         font-size: 11px;
         gap: 5px;
       }
-      .protocol span {
+      .protocol span:empty {
         margin-inline: 3px;
       }
       .crumb b,
@@ -1579,6 +1579,36 @@
         display: none;
       }
     }
+    #wizard {
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+    #wizard form {
+      width: min(490px, 100%);
+      padding: clamp(20px, 5vw, 36px);
+      background: linear-gradient(145deg, #132935, #111924 60%);
+    }
+    #wizard .brand {
+      margin-bottom: 28px;
+    }
+    #wizard progress {
+      width: 100%;
+      margin: 12px 0 25px;
+    }
+    #wizard h1 {
+      font-size: 25px;
+    }
+    #wizard .actions {
+      gap: 7px;
+    }
+    #wizard button {
+      padding-inline: 12px;
+    }
+    #wizard .primary {
+      margin-left: auto;
+    }
   </style>
   <body>
     <div id="boot">
@@ -1586,6 +1616,69 @@
         <div class="orbit" data-icon="logo"></div>
         <div id="bootText" role="status">Connecting to gateway…</div>
       </div>
+    </div>
+    <div id="wizard" hidden>
+      <form class="card" id="onboard" novalidate>
+        <div class="brand"></div>
+        <div class="row between">
+          <b>Gateway setup</b><span id="counter"></span>
+        </div>
+        <progress id="steps" max="3" value="1"></progress>
+        <fieldset>
+          <h1>Secure your panel</h1>
+          <p>Replace the temporary admin password.</p>
+          <label
+            >New password<input
+              required
+              id="newAdmin"
+              type="password"
+              minlength="14"
+              maxlength="128"
+              autocomplete="new-password"
+          /></label>
+          <small>At least 14 characters</small>
+          <label
+            >Confirm password<input
+              required
+              id="repeatAdmin"
+              type="password"
+              autocomplete="new-password"
+          /></label>
+        </fieldset>
+        <fieldset hidden>
+          <h1>Connect an outbound</h1>
+          <p>
+            Skip to add VLESS later. VPN traffic stays blocked until you add an
+            outbound.
+          </p>
+          <label
+            >VLESS · TCP with TLS<input
+              id="firstLink"
+              type="password"
+              autocomplete="off"
+              placeholder="vless://"
+          /></label>
+        </fieldset>
+        <fieldset hidden>
+          <h1>DNS &amp; profile</h1>
+          <label
+            >DNS servers<input id="firstDNS" value="1.1.1.1,8.8.8.8"
+          /></label>
+          <label
+            >OpenVPN filename<input
+              id="firstFile"
+              maxlength="63"
+              value="VanessaVPN"
+          /></label>
+          <small>Skip to use the defaults.</small>
+        </fieldset>
+        <p id="setupError" class="bad" role="alert"></p>
+        <div class="row actions">
+          <button id="prevStep" type="button" class="flat">Back</button>
+          <button id="skipStep" type="button">Skip</button>
+          <button id="nextStep" class="primary">Continue</button>
+        </div>
+      </form>
     </div>
     <div id="login" hidden>
       <div class="split card">
@@ -1691,7 +1784,7 @@
               <h2 id="domain"></h2>
               <div class="row protocol">
                 <i data-icon="shield"></i>OpenVPN<span></span
-                ><i data-icon="server"></i>TCP 8443
+                ><i data-icon="server"></i>TCP <span id="vpnPort"></span>
               </div>
             </section>
             <div class="metrics">
@@ -2156,6 +2249,67 @@
           .replaceAll("<", "&lt;")
           .replaceAll(">", "&gt;")
           .replaceAll('"', "&quot;");
+      const publicPort = (port) => state.vpnBase + Number(port) - 8443;
+      let step = 0;
+      function setupStep(n) {
+        step = n;
+        $("counter").textContent = n + 1 + " / 3";
+        $("steps").value = n + 1;
+        $("onboard")
+          .querySelectorAll("fieldset")
+          .forEach((el, i) => (el.hidden = i !== n));
+        $("prevStep").hidden = n === 0;
+        $("skipStep").hidden = n === 0;
+        $("nextStep").textContent = n === 2 ? "Finish" : "Continue";
+        $("setupError").textContent = "";
+      }
+      $("prevStep").onclick = () => setupStep(step - 1);
+      $("skipStep").onclick = () => {
+        if (step === 1) {
+          $("firstLink").value = "";
+          setupStep(2);
+          return;
+        }
+        $("firstDNS").value = "";
+        $("firstFile").value = "";
+        $("onboard").requestSubmit($("nextStep"));
+      };
+      $("onboard").onsubmit = async (e) => {
+        e.preventDefault();
+        const password = $("newAdmin").value,
+          link = $("firstLink").value.trim();
+        if (step === 0) {
+          if (!$("newAdmin").reportValidity()) return;
+          if (password !== $("repeatAdmin").value)
+            return ($("setupError").textContent = "Passwords do not match.");
+          return setupStep(1);
+        }
+        if (step === 1) {
+          if (link && !link.startsWith("vless://"))
+            return ($("setupError").textContent =
+              "Enter a VLESS link or skip.");
+          return setupStep(2);
+        }
+        $("skipStep").disabled = $("prevStep").disabled = true;
+        try {
+          await post(
+            "setup",
+            {
+              password,
+              link,
+              dns: $("firstDNS").value,
+              filename: $("firstFile").value.replace(/\.ovpn$/i, ""),
+            },
+            $("nextStep"),
+          );
+          location.replace(state.path + "overview");
+        } catch {
+          $("setupError").textContent =
+            "Check the outbound, DNS addresses and filename.";
+        } finally {
+          $("skipStep").disabled = $("prevStep").disabled = false;
+        }
+      };
       let pollTimer;
       async function refresh() {
         if (busy || document.hidden) return;
@@ -2166,6 +2320,8 @@
             signal: AbortSignal.timeout(10000),
           });
           if (res.status === 401) {
+            $("wizard").hidden = true;
+            $("onboard").reset();
             $("modal").close();
             current = null;
             dirty = false;
@@ -2181,6 +2337,13 @@
           if (!res.ok) throw Error();
           const prior = state;
           state = await res.json();
+          $("wizard").hidden = !state.setup;
+          if (state.setup) {
+            $("login").hidden = $("main").hidden = $("boot").hidden = true;
+            if (!prior?.setup) setupStep(0);
+            return;
+          }
+          $("vpnPort").textContent = state.vpnBase;
           if (current && prior && !dirty && !$("modal").open) {
             if (
               ["inbounds", "outbounds", "rules", "dns", "profile"].includes(
@@ -2223,10 +2386,14 @@
           $("warn").textContent = state.initial
             ? "Change your temporary password in Security."
             : "";
-          $("status").className = "chip " + (state.up ? "good" : "bad");
-          $("status").textContent = state.up
-            ? "Gateway online"
-            : "Status unavailable";
+          const paused = state.target === "No outbound configured";
+          $("status").className =
+            "chip " + (state.up && !paused ? "good" : "bad");
+          $("status").textContent = paused
+            ? "Default route blocked"
+            : state.up
+              ? "Gateway online"
+              : "Status unavailable";
           const updated = new Date(state.now * 1000).toLocaleTimeString(
             "en-GB",
             { timeZone: tehran },
@@ -2384,7 +2551,7 @@
         }
       });
       function openPage() {
-        if (!state) return;
+        if (!state || state.setup) return;
         const old = location.hash.slice(1);
         const next = Object.hasOwn(pages, old)
           ? old
@@ -2627,7 +2794,7 @@
         openDialog(
           "Download profile",
           `
-          <label>Inbound<select name="port">${allowed.map(([port, name]) => `<option value="${port}">${esc(name)} · TCP ${port}</option>`).join("")}</select></label>
+          <label>Inbound<select name="port">${allowed.map(([port, name]) => `<option value="${port}">${esc(name)} · TCP ${publicPort(port)}</option>`).join("")}</select></label>
           <p>All users share this profile and private key. Give it only to trusted users. Each person signs in with their own username and password.</p>
           <p class="bad" id="downloadErr" role="alert"></p>
           <div class="actions row"><button class="primary">Download .ovpn</button></div>`,
@@ -2681,7 +2848,7 @@
  ${Object.entries(state.inbounds)
    .map(
      ([port, name]) =>
-       `<label class="member"><input type="checkbox" name="ports" value="${port}" ${(r?.ports ?? "8443").split(",").includes(port) ? "checked" : ""}>${esc(name)} · TCP ${port}</label>`,
+       `<label class="member"><input type="checkbox" name="ports" value="${port}" ${(r?.ports ?? "8443").split(",").includes(port) ? "checked" : ""}>${esc(name)} · TCP ${publicPort(port)}</label>`,
    )
    .join("")}
  <small>Uncheck all to suspend access.</small>
@@ -2858,7 +3025,7 @@
           ...Object.fromEntries(
             Object.entries(cfg.inbounds).map(([port, name]) => [
               port,
-              name + " · " + port,
+              name + " · " + publicPort(port),
             ]),
           ),
         };
@@ -2872,7 +3039,7 @@
         const [title, copy, action] = {
           outbounds: [
             "VLESS connections",
-            "TCP with TLS. Unmatched traffic uses the default connection.",
+            "TCP with TLS. An empty default blocks unmatched traffic.",
             "Add outbound",
           ],
           inbounds: [
@@ -2920,7 +3087,7 @@
             } catch {}
             row.innerHTML = `<div class="row"><i class="ico">${icon("outgoing")}</i><div class="grow"><b>${esc(host || "New connection")}</b><small>VLESS · TCP · TLS</small></div>${remove}</div>
       <label>Name<input name="tag" required maxlength="32" value="${esc(item.tag || "")}" ${fixed ? "readonly" : ""} placeholder="e.g. warp"></label>
-      <label>VLESS link<div class="secret"><input type="password" name="link" autocomplete="new-password" spellcheck="false" required value="${esc(item.link || "")}" placeholder="vless://"><button class="flat" type="button" aria-label="Show link">${icon("eye")}</button></div></label>`;
+      <label>VLESS link<div class="secret"><input type="password" name="link" autocomplete="new-password" spellcheck="false" ${fixed ? "" : "required"} value="${esc(item.link || "")}" placeholder="vless://"><button class="flat" type="button" aria-label="Show link">${icon("eye")}</button></div></label>`;
             const reveal = row.querySelector(".secret button");
             reveal.onclick = () => {
               const field = row.elements.link;
@@ -2944,7 +3111,7 @@
             ).length;
             row.innerHTML = `<div class="row"><i class="ico">${icon("incoming")}</i><div class="grow"><b>OpenVPN</b><small>${count} assigned user${count === 1 ? "" : "s"}</small></div>${remove}</div>
        <label>Name<input required name="name" maxlength="32" value="${esc(item.name || "")}" placeholder="Listener name"></label>
-       <label>TCP port<select name="port" ${fixed ? "disabled" : ""}>${choices(Object.fromEntries(available.map((p) => [p, p])), item.port)}</select></label>`;
+       <label>TCP port<select name="port" ${fixed ? "disabled" : ""}>${choices(Object.fromEntries(available.map((p) => [p, publicPort(p)])), item.port)}</select></label>`;
           } else {
             row.innerHTML = `<div class="row order"><b></b>
         <button type="button" class="flat" title="Move up" aria-label="Move up">${icon("up")}</button>

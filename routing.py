@@ -64,10 +64,16 @@ def compile_policy(cfg):
         tag = item['tag']
         check(re.fullmatch(r'[\w-]{1,32}', tag) and tag not in tags)
         tags.add(tag)
-        outs.append(dict(outbound(item['link']), tag=tag))
+        if tag=='default' and not item['link'].strip():
+            outs.append(dict(protocol='blackhole',tag=tag,settings={}))
+        else:
+            outs.append(dict(outbound(item['link']), tag=tag))
     check(outs and outs[0]['tag'] == 'default')
-    peer = outs[0]['settings']['vnext'][0]
-    cfg['target'] = f"{peer['address']}:{peer['port']}"
+    if outs[0]['protocol']=='blackhole':
+        cfg['target']='No outbound configured'
+    else:
+        peer = outs[0]['settings']['vnext'][0]
+        cfg['target'] = f"{peer['address']}:{peer['port']}"
     rules = []
     if cfg['dnsRoute']:
         check(cfg['dnsRoute'] in tags)

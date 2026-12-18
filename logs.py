@@ -32,6 +32,17 @@ VPN_EVENTS = [
 
 
 def classify(service, text):
+    native = re.fullmatch(r"\d{4}-\d\d-\d\d [0-9:]{8} \| (INFO|WARN|ERROR) \| (.+)", text)
+    if native:
+        level, message = native.groups()
+        if service != "Panel":
+            label, _, message = message.partition(" | ")
+            if not re.fullmatch(r"Gateway|Xray|VPN TCP [0-9]+|HTTPS", label):
+                return
+            service = label
+        if re.fullmatch(r"[A-Za-z0-9 .,()_-]{1,120}", message):
+            return service, level, message
+        return
     if service == "Panel":
         event = re.fullmatch(r"(INFO|WARN|ERROR) \| ([A-Za-z0-9 .,()_-]{1,120})", text)
         if event:

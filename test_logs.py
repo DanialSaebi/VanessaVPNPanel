@@ -43,3 +43,12 @@ class LogTest(unittest.TestCase):
         result = list(display([info] + [warning] * 10, errors=True))
         self.assertEqual(len(result), 2)
         self.assertIn("repeated 9 more", result[-1])
+
+    def test_native_compose_output(self):
+        raw = [
+            line("panel-1","2026-12-18 13:20:37 | INFO | Panel ready"),
+            line("openvpn-1","2026-12-18 13:20:37 | INFO | VPN TCP 8443 | Listener ready"),
+            line("edge-1","2026-12-18 13:20:37 | INFO | HTTPS | Gateway ready"),
+        ]
+        self.assertEqual(len(list(display(raw))),3)
+        self.assertEqual(list(display(raw,errors=True)),[])

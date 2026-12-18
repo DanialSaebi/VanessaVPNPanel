@@ -232,12 +232,6 @@
     .pair {
       gap: 7px;
     }
-    footer {
-      padding: 20px 4px;
-      color: var(--sub);
-      font-size: 12px;
-      text-align: center;
-    }
     @media (max-width: 620px) {
       main {
         padding-top: 24px;
@@ -351,9 +345,6 @@
         <div class="row"><small>Last connection</small><b id="last"></b></div>
         <p>Times shown in Tehran time.</p>
       </article>
-      <footer>
-        Keep this link private. Account information refreshes every 5 seconds.
-      </footer>
     </div>
   </main>
   <script>
@@ -453,7 +444,11 @@
           const prev = select.value;
           select.replaceChildren(
             ...ports.map(
-              ([port, name]) => new Option(name + " · TCP " + port, port),
+              ([port, name]) =>
+                new Option(
+                  name + " · TCP " + (d.vpnBase + Number(port) - 8443),
+                  port,
+                ),
             ),
           );
           if (d.ports[prev]) select.value = prev;

@@ -12,10 +12,12 @@ services:
     <<: *default
     container_name: openvpn-gateway-edge
     image: caddy:2.11.9-alpine
+    entrypoint: ["/bin/sh","/edge.sh"]
     environment:
       DOMAIN: ${DOMAIN:?Set DOMAIN}
-    ports: ["80:80","9443:9443"]
-    volumes: ["./tls:/data","./Caddyfile:/etc/caddy/Caddyfile:ro"]
+      TZ: "IRST-3:30"
+    ports: ["80:80","${PANEL_PORT:-9443}:9443"]
+    volumes: ["./tls:/data","./edge.sh:/edge.sh:ro","./files/events.awk:/events.awk:ro","./Caddyfile:/etc/caddy/Caddyfile:ro"]
   panel:
     <<: *default
     container_name: openvpn-gateway-panel
@@ -23,18 +25,21 @@ services:
     build: {context: ., dockerfile: Panel}
     environment:
       TZ: Asia/Tehran
+      PANEL_PORT: ${PANEL_PORT:-9443}
+      VPN_BASE: ${VPN_BASE:-8443}
       DOMAIN: ${DOMAIN}
     volumes: ["./data:/data","./routing.py:/routing.py:ro","./app.py:/app.py:ro","./index.html:/index.html:ro","./account.html:/account.html:ro","./xray:/xray:ro"]
     command: python -u /app.py
   openvpn:
     <<: *default
     container_name: openvpn-gateway-vpn
-    image: openvpn-gateway/vpn:1.3.0
+    image: openvpn-gateway/vpn:1.5.0
     build: .
     environment:
       TZ: "IRST-3:30"
+      VPN_BASE: ${VPN_BASE:-8443}
     cap_add: [NET_ADMIN]
     devices: ["/dev/net/tun:/dev/net/tun"]
-    ports: ["8443-8450:8443-8450/tcp"]
+    ports: ["${VPN_RANGE:-8443-8450}:8443-8450/tcp"]
     volumes: ["./data:/data"]
     stop_grace_period: 15s
