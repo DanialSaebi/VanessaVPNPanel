@@ -654,7 +654,7 @@ dialog::backdrop {
   background: #ff9399;
   color: #330a11;
 }
-@media (min-width: 761px) and (max-width: 1350px) {
+@media (min-width: 761px) and (max-width: 1180px) {
   td,
   th {
     padding-inline: 7px;
@@ -1655,4 +1655,310 @@ header {
 }
 [data-masked] {
   -webkit-text-security: disc;
+}
+:root {
+  --bg: #090c11;
+  --card: #111822;
+  --line: #ffffff14;
+  --mint: #67e9c5;
+  --muted: #a1afc0;
+}
+body {
+  background: radial-gradient(ellipse at 72% -200px, #172635, transparent 68%), var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+#rail {
+  background: #0b1017;
+}
+#pages a {
+  border-radius: 9px;
+  padding-block: 10px;
+  transition:
+    background 0.16s,
+    color 0.16s;
+}
+#pages a[aria-current] {
+  background: linear-gradient(105deg, #16352f, #102228);
+  border-color: #6bfdd21c;
+  box-shadow: inset 3px 0 #67e9c5;
+}
+#pages small {
+  color: #889aae;
+  letter-spacing: 1.35px;
+}
+.card,
+dialog {
+  box-shadow:
+    0 10px 32px #0002,
+    inset 0 1px #ffffff04;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+dialog {
+  background: linear-gradient(150deg, #172332, #0e151f);
+  box-shadow: 0 32px 120px #0009;
+  border-color: #ffffff21;
+}
+dialog[open] {
+  animation: present 0.16s ease-out;
+}
+@keyframes present {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+#decision form {
+  padding: 26px;
+}
+#decision h2,
+.shareCard h2 {
+  font-size: 21px;
+}
+#reason {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 12px;
+  line-height: 1.6;
+  color: #c1cedd;
+}
+.noticeMark {
+  display: grid;
+  place-items: center;
+  background: #63f2cc10;
+  border: 1px solid #63f2cc28;
+  color: var(--mint);
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  margin-bottom: 16px;
+}
+#decision button {
+  min-width: 90px;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+.quick button {
+  border-radius: 9px;
+}
+.quick [data-op="subscription"],
+.quick [data-op="copyLink"] {
+  color: var(--mint);
+  background: #50dcb70c;
+}
+.quick [data-op="subscription"]:hover,
+.quick [data-op="copyLink"]:hover {
+  background: #50dcb729;
+}
+tbody tr:hover {
+  background: #9fdfff05;
+}
+.shareCard {
+  background: #090f17;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+  margin: 10px 0 18px;
+}
+.shareCard code {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: #b8c5d4;
+}
+.shareCard p {
+  font-size: 13px;
+}
+.qrImage {
+  width: min(100%, 225px);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.qrImage svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.backupGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+.backupGrid > div {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 22px;
+  background: #0b121b;
+}
+.backupGrid p {
+  margin: 10px 0 18px;
+  color: var(--muted);
+}
+.backupGrid button {
+  margin-top: auto;
+}
+.backupGrid input {
+  margin-bottom: 16px;
+  font-size: 12px;
+}
+.backupGrid input::file-selector-button {
+  background: #213245;
+  color: inherit;
+  border: 0;
+  padding: 7px 10px;
+  border-radius: 7px;
+  margin-right: 10px;
+}
+#backupResult {
+  margin-top: 14px;
+  color: var(--mint);
+}
+@media (max-width: 650px) {
+  .quick {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(34px, 1fr));
+    gap: 4px;
+  }
+  .quick button {
+    min-width: 0;
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog[open] {
+    animation: none;
+  }
+}
+.directoryStats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.directoryStats button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  justify-content: start;
+  padding: 18px 20px;
+  gap: 12px;
+  color: #a8b7c9;
+  font-weight: 500;
+  text-align: left;
+  background: linear-gradient(125deg, #151e2b, #101721);
+  border: 1px solid #ffffff14;
+  border-radius: 14px;
+  min-width: 0;
+}
+.directoryStats button:hover {
+  border-color: #ffffff30;
+}
+.directoryStats button[aria-pressed="true"] {
+  border-color: #53e6bd52;
+  background: linear-gradient(120deg, #153731, #101d24);
+  color: var(--mint);
+}
+.directoryStats i {
+  display: grid;
+  place-items: center;
+  background: #82abff15;
+  color: #9ebeff;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.directoryStats strong {
+  font-size: 23px;
+  letter-spacing: -0.7px;
+  color: #f5f8ff;
+  font-weight: 600;
+}
+[data-filter="Online"] i {
+  color: #65dfb8;
+  background: #65dfb814;
+}
+[data-filter="Expired"] i {
+  color: #f3be75;
+  background: #f3be7514;
+}
+[data-filter="Suspended"] i {
+  color: #d1b3ff;
+  background: #b88bf91c;
+}
+.accounts progress {
+  accent-color: var(--mint);
+}
+#sync {
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  background: #ffffff03;
+}
+@media (max-width: 1140px) {
+  .directoryStats button {
+    padding: 14px 12px;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .directoryStats i {
+    width: 26px;
+    height: 26px;
+  }
+  .directoryStats strong {
+    font-size: 18px;
+  }
+}
+@media (max-width: 740px) {
+  .directoryStats {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+}
+@media (max-width: 365px) {
+  .directoryStats i {
+    display: none;
+  }
+  .directoryStats button {
+    grid-template-columns: 1fr auto;
+  }
+}
+
+@media (min-width: 1181px) and (max-width: 1450px) {
+  .quick {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+  .quick button {
+    padding: 7px;
+    min-width: 32px;
+  }
+  td,
+  th {
+    padding-inline: 9px;
+  }
+}
+.accounts > .tools {
+  margin: 0;
+}
+#editor[data-section="backups"] .fields {
+  max-width: none;
+}
+#editor[data-section="backups"] label {
+  max-width: 520px;
+}
+#form .tools {
+  padding: 0;
+  margin: 10px 0;
+}
+#form .dialogHeader {
+  background: #15202e;
 }

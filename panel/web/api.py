@@ -17,8 +17,9 @@ from cryptography.fernet import InvalidToken
 
 from panel.application.accounts import blocked
 from panel.application.setup import setup_error
+from panel.application.subscriptions import qr
 from panel.domain.routing import check, outbound, settings, share_link
-from panel.infrastructure import diagnostics
+from panel.infrastructure import compact, diagnostics
 from panel.infrastructure.openvpn import live
 from shared import admin_auth, domains, listeners, releases
 
@@ -59,7 +60,7 @@ lock = threading.Lock()
 PAGES = {
     "overview",
     "users",
-    "subscriptions",
+    "backups",
     "domain-groups",
     "inbounds",
     "outbounds",
@@ -136,6 +137,7 @@ class Handler(BaseHTTPRequestHandler):
             "/assets/index.css",
             "/assets/account.css",
             "/assets/index.js",
+            "/assets/management.js",
             "/assets/account.js",
             "/assets/network.js",
             "/assets/updates.js",
@@ -150,7 +152,7 @@ class Handler(BaseHTTPRequestHandler):
                 mime="image/svg+xml",
             )
         match = re.fullmatch(
-            r"/sub/([A-Za-z0-9_-]{43})(?:/(status|password|profile/([0-9]{4})))?", path
+            r"/sub/([A-Za-z0-9_-]{43})(?:/(status|password|qr|profile/([0-9]{4})))?", path
         )
         if match:
             token, action, port = match.groups()
@@ -162,6 +164,10 @@ class Handler(BaseHTTPRequestHandler):
             if not action:
                 return self.send(
                     Path("/panel/web/account.html").read_text(), mime="text/html; charset=utf-8"
+                )
+            if action == "qr":
+                return self.send(
+                    qr(f"{self.server.services.origin}/sub/{token}"), mime="image/svg+xml"
                 )
             r = rows[0]
             online, healthy = live()
@@ -268,7 +274,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send({}, 403)
         try:
             size = int(self.headers["Content-Length"])
-            check(0 < size <= 131072)
+            if self.path == "/restore":
+                if self.server.services.sessions.get(self.token(), 0) < time.time():
+                    return self.send({}, 401)
+                check(0 < size <= 12 * 1024 * 1024)
+            else:
+                check(0 < size <= 131072)
             d = json.loads(self.rfile.read(size))
             if self.path in ("/convert", "/diagnose"):
                 if self.server.services.sessions.get(self.token(), 0) < time.time():
@@ -332,6 +343,17 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(cookie="")
                 if Path("setup").exists() and self.path != "/logout":
                     return self.send({}, 409)
+                if self.path == "/backup":
+                    return self.send(
+                        dict(archive=compact.export(d["phrase"], self.server.services.decrypt))
+                    )
+                if self.path == "/restore":
+                    data = compact.unpack(d["archive"], d["phrase"])
+                    if live()[0]:
+                        return self.send({}, 409)
+                    count = compact.restore(data, self.server.services)
+                    log.info("Compact backup restored")
+                    return self.send(dict(count=count))
                 if self.path == "/domains":
                     try:
                         domains.request(releases.CONTROL, d["panel"], d["vpn"])
@@ -357,19 +379,34 @@ class Handler(BaseHTTPRequestHandler):
                         mime="application/x-openvpn-profile",
                     )
                 if self.path == "/subscription":
-                    token = secrets.token_urlsafe(32)
-                    key = None if d.get("revoke") else hashlib.sha256(token.encode()).hexdigest()
-                    access = bool(key and d.get("access") is True)
-                    check(self.server.services.users.set_subscription(d["name"], key, access))
-                    log.info(
-                        "Subscription revoked"
-                        if not key
-                        else "Full subscription created"
-                        if access
-                        else "Status subscription created"
-                    )
+                    users = self.server.services.users
+                    name = d["name"]
+                    # Existing tabs send a revoke boolean instead of an action.
+                    action = d.get("action", "read")
+                    if "revoke" in d:
+                        action = "revoke" if d["revoke"] else "replace"
+                    check(action in ("read", "replace", "revoke"))
+                    if action != "read":
+                        revoke = action == "revoke"
+                        check(
+                            users.set_subscription(
+                                name, revoke, not revoke and d.get("access") is True
+                            )
+                        )
+                        log.info("Subscription revoked" if revoke else "Subscription issued")
+                    row = users.get(name)[0]
+                    url = ""
+                    if row["link_secret"]:
+                        token = self.server.services.decrypt(row["link_secret"]).decode()
+                        check(hashlib.sha256(token.encode()).hexdigest() == row["subscription"])
+                        url = f"{self.server.services.origin}/sub/{token}"
                     return self.send(
-                        dict(url=f"{self.server.services.origin}/sub/{token}" if key else "")
+                        dict(
+                            url=url,
+                            active=bool(row["subscription"]),
+                            access=bool(row["share_access"]),
+                            qr=qr(url) if url and d.get("qr") else "",
+                        )
                     )
                 if self.path == "/logout":
                     log.info("Admin signed out")

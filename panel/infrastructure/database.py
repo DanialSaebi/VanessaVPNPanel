@@ -8,6 +8,8 @@ from pathlib import Path
 import psycopg
 from psycopg.rows import dict_row
 
+from panel.application.subscriptions import issue
+
 SCHEMA = """CREATE TABLE users (
  username text primary key, pass text not null,
  vol_limit bigint not null default 0, vol_used bigint not null default 0,
@@ -15,7 +17,7 @@ SCHEMA = """CREATE TABLE users (
  last_connect bigint default 0, last_disconnect bigint default 0, last_ip text default '',
  duration_days integer not null default 0, activated_ts bigint not null default 0,
  ports text not null default '8443', subscription text unique,
- vpn_secret bytea, share_access integer not null default 0)"""
+ link_secret bytea, vpn_secret bytea, share_access integer not null default 0)"""
 
 
 def connect():
@@ -61,6 +63,7 @@ def initialize():
                         != db.execute("select count(*) as n from users").fetchone()["n"]
                     ):
                         raise ValueError("Migration count mismatch")
+        db.execute("alter table users add column if not exists link_secret bytea")
         if (
             not Path("subscription.key").exists()
             and db.execute("select 1 from users where vpn_secret is not null limit 1").fetchone()
@@ -96,6 +99,9 @@ if __name__ == "__main__" and sys.argv[1:] == ["snapshot"]:
 
 
 class PostgresUsers:
+    def __init__(self, encrypt):
+        self.encrypt = encrypt
+
     def get(self, name):
         return sql("select * from users where username=?", name)
 
@@ -111,10 +117,12 @@ class PostgresUsers:
             key,
         )
 
-    def set_subscription(self, name, key, access):
+    def set_subscription(self, name, revoke, access):
+        key, secret = (None, None) if revoke else issue(self.encrypt)
         return sql(
-            "update users set subscription=?,share_access=? where username=? and (not ? or vpn_secret is not null) returning username",
+            "update users set subscription=?,link_secret=?,share_access=? where username=? and (not ? or vpn_secret is not null) returning username",
             key,
+            secret,
             int(access),
             name,
             access,
@@ -130,8 +138,9 @@ class PostgresUsers:
         sql("update users set vol_used=0 where username=?", name)
 
     def add(self, name, hashed, limit, exp, created, days, ports, secret):
+        key, link = issue(self.encrypt)
         sql(
-            "insert into users(username,pass,vol_limit,expire_ts,created_ts,duration_days,ports,vpn_secret) values(?,?,?,?,?,?,?,?)",
+            "insert into users(username,pass,vol_limit,expire_ts,created_ts,duration_days,ports,vpn_secret,subscription,link_secret,share_access) values(?,?,?,?,?,?,?,?,?,?,1)",
             name,
             hashed,
             limit,
@@ -140,13 +149,17 @@ class PostgresUsers:
             days,
             ports,
             secret,
+            key,
+            link,
         )
 
     def edit(self, name, hashed, limit, exp, days, ports, secret):
+        key, link = issue(self.encrypt) if hashed else (None, None)
         sql(
             """update users set ports=?,pass=coalesce(?,pass),
                    vpn_secret=coalesce(?,vpn_secret),
-                   subscription=case when ? and share_access=1 then null else subscription end, vol_limit=?, duration_days=?,
+                   link_secret=case when ? and share_access=1 and subscription is not null then ? else link_secret end,
+                   subscription=case when ? and share_access=1 and subscription is not null then ? else subscription end, vol_limit=?, duration_days=?,
                    activated_ts=case when ?=0 then 0 else activated_ts end,
                    expire_ts=case when ?>0 and activated_ts>0 then activated_ts+?::bigint*86400 else ? end
                    where username=?""",
@@ -154,6 +167,9 @@ class PostgresUsers:
             hashed,
             secret,
             bool(hashed),
+            link,
+            bool(hashed),
+            key,
             limit,
             days,
             days,

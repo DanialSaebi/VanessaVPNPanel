@@ -110,7 +110,7 @@ async function settings(section) {
       } catch {}
       row.innerHTML = `<div class="row"><i class="ico">${icon("outgoing")}</i><div class="grow"><b>${esc(host || "New connection")}</b><small>${esc(detail)}</small></div>${remove}</div>
       <label>Name<input name="tag" required maxlength="32" value="${esc(item.tag || "")}" ${fixed ? "readonly" : ""} placeholder="e.g. warp"></label>
-      <label>VLESS link<div class="secret"><input type="password" name="link" autocomplete="off" spellcheck="false" ${fixed ? "" : "required"} value="${esc(item.link || "")}" placeholder="vless://"><button class="flat" type="button" aria-label="Show link">${icon("eye")}</button></div></label>`;
+      <label>VLESS link<div class="secret"><input type="text" data-masked name="link" autocomplete="off" spellcheck="false" ${fixed ? "" : "required"} value="${esc(item.link || "")}" placeholder="vless://"><button class="flat" type="button" aria-label="Show link">${icon("eye")}</button></div></label>`;
       outboundTools(row, item);
       const reveal = row.querySelector(".secret button");
       reveal.onclick = () => {
@@ -252,11 +252,12 @@ async function settings(section) {
         if (!state.release.enabled)
           return ($("err").textContent = "Enable the host service in Updates first.");
         if (
-          !confirm(
-            "New panel URL: " +
-              $("nextAddress").textContent +
-              "\nConfirm DNS is ready. This restarts the panel and signs you out.",
-          )
+          !(await decide(
+            "Change domains?",
+            $("nextAddress").textContent +
+              "\n\nConfirm DNS is ready. This restarts the panel and signs you out.",
+            "Apply and restart",
+          ))
         )
           return;
         try {

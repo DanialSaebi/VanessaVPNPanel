@@ -50,29 +50,14 @@
       <div class="split" id="access" hidden>
         <article>
           <h2>Sign-in details</h2>
-          <label for="username"><small>Username</small></label>
+          <small>Username</small>
           <div class="pair">
-            <input
-              autocomplete="off"
-              data-lpignore="true"
-              data-bwignore
-              data-1p-ignore
-              readonly
-              id="username"
-            /><button id="copyUser" aria-label="Copy username">Copy</button>
+            <output id="username"></output
+            ><button id="copyUser" aria-label="Copy username">Copy</button>
           </div>
-          <label for="password"><small>Password</small></label>
+          <small>Password</small>
           <div class="pair">
-            <input
-              type="text"
-              autocomplete="off"
-              data-lpignore="true"
-              data-bwignore
-              data-1p-ignore
-              id="password"
-              readonly
-              placeholder="••••••••••"
-            /><button id="reveal">Show</button
+            <output id="password" aria-live="off"></output><button id="reveal">Show</button
             ><button id="copyPassword" aria-label="Copy password">Copy</button>
           </div>
         </article>
@@ -96,13 +81,22 @@
           ></a>
         </article>
       </div>
-      <article>
-        <h2>Subscription details</h2>
-        <div class="row"><small>Time left</small><b id="remaining"></b></div>
-        <div class="row"><small>Expires</small><b id="expiry"></b></div>
-        <div class="row"><small>Last connection</small><b id="last"></b></div>
-        <p>Times shown in Tehran time.</p>
+      <article class="details">
+        <div>
+          <h2>Subscription details</h2>
+          <div class="row"><small>Time left</small><b id="remaining"></b></div>
+          <div class="row"><small>Expires</small><b id="expiry"></b></div>
+          <div class="row"><small>Last connection</small><b id="last"></b></div>
+          <p>Times shown in Tehran time.</p>
+        </div>
+        <button id="expandQR" aria-label="Enlarge subscription QR code">
+          <img id="qrCode" alt="Subscription QR code" /><span>Scan to open</span>
+        </button>
       </article>
+      <dialog id="scan">
+        <h2>Account QR code</h2>
+        <img id="bigQR" alt="Subscription QR code" /><button id="done">Close</button>
+      </dialog>
     </div>
   </main>
   <script src="/assets/account.js"></script>

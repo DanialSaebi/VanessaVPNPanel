@@ -24,14 +24,20 @@
             >New password<input
               required
               id="newAdmin"
-              type="password"
+              type="text"
+              data-masked
               minlength="14"
               maxlength="128"
               autocomplete="off"
           /></label>
           <small>At least 14 characters</small>
           <label
-            >Confirm password<input required id="repeatAdmin" type="password" autocomplete="off"
+            >Confirm password<input
+              required
+              id="repeatAdmin"
+              type="text"
+              data-masked
+              autocomplete="off"
           /></label>
         </fieldset>
         <fieldset hidden>
@@ -40,7 +46,8 @@
           <label
             >VLESS link<input
               id="firstLink"
-              type="password"
+              type="text"
+              data-masked
               autocomplete="off"
               placeholder="vless://"
           /></label>
@@ -65,29 +72,30 @@
           <div class="brand"></div>
           <div class="row"><i data-icon="lock"></i>OpenVPN administration</div>
         </div>
-        <form id="auth">
-          <h1>Sign in</h1>
-          <p>Manage your VanessaVPN gateway.</p>
-          <label>Username<input name="name" autocomplete="username" required /></label>
-          <label for="pw">Password</label>
-          <div class="secret">
-            <input
-              id="pw"
-              name="password"
-              type="password"
-              required
-              autocomplete="current-password"
-            /><button
-              type="button"
-              class="flat"
-              aria-label="Show password"
-              onclick="reveal(this)"
-              data-icon="eye"
-            ></button>
-          </div>
-          <p class="bad" role="alert" id="authError" hidden></p>
-          <button class="primary">Sign in <i data-icon="arrow"></i></button>
-        </form>
+        <template id="loginTemplate"
+          ><form id="auth">
+            <h1>Sign in</h1>
+            <p>Manage your VanessaVPN gateway.</p>
+            <label>Username<input name="name" autocomplete="username" required /></label>
+            <label for="pw">Password</label>
+            <div class="secret">
+              <input
+                id="pw"
+                name="password"
+                type="password"
+                required
+                autocomplete="current-password"
+              /><button
+                type="button"
+                class="flat"
+                aria-label="Show password"
+                onclick="reveal(this)"
+                data-icon="eye"
+              ></button>
+            </div>
+            <p class="bad" role="alert" id="authError" hidden></p>
+            <button class="primary">Sign in <i data-icon="arrow"></i></button></form
+        ></template>
       </div>
     </div>
     <div hidden id="main">
@@ -215,45 +223,61 @@
               </section>
             </div>
           </section>
-          <section class="card accounts" id="accounts" hidden>
-            <div class="row tools">
-              <h2>User directory</h2>
-              <div class="search">
-                <i data-icon="search"></i
-                ><input
-                  id="search"
-                  type="search"
-                  placeholder="Search users"
-                  aria-label="Search users"
-                  oninput="render()"
-                />
-              </div>
-              <select id="filter" aria-label="Filter by status" onchange="render()">
-                <option value="">All statuses</option>
-                <option>Online</option>
-                <option>Offline</option>
-                <option>Expired</option>
-                <option>Quota reached</option>
-                <option>Suspended</option>
-              </select>
+          <section id="accounts" hidden>
+            <div class="directoryStats" role="group" aria-label="Quick filters">
+              <button data-filter="">
+                <i data-icon="users"></i><span>All users</span><strong></strong>
+              </button>
+              <button data-filter="Online">
+                <i data-icon="activity"></i><span>Online</span><strong></strong>
+              </button>
+              <button data-filter="Expired">
+                <i data-icon="reset"></i><span>Expired</span><strong></strong>
+              </button>
+              <button data-filter="Suspended">
+                <i data-icon="lock"></i><span>Suspended</span><strong></strong>
+              </button>
             </div>
-            <table id="table">
-              <thead>
-                <tr>
-                  <th>User</th>
-                  <th>Status</th>
-                  <th>Data usage</th>
-                  <th>Expiry</th>
-                  <th>Last connection</th>
-                  <th class="actionTitle">Actions</th>
-                </tr>
-              </thead>
-              <tbody id="rows"></tbody>
-            </table>
-            <div id="empty" class="empty" hidden>
-              <div class="ico" data-icon="users"></div>
-              <h2 id="emptyTitle"></h2>
-              <p id="emptyText"></p>
+            <div class="card accounts">
+              <div class="row tools">
+                <h2>User directory</h2>
+                <div class="search">
+                  <i data-icon="search"></i
+                  ><input
+                    id="search"
+                    type="search"
+                    placeholder="Search users"
+                    aria-label="Search users"
+                    oninput="render()"
+                  />
+                </div>
+                <select id="filter" aria-label="Filter by status" onchange="render()">
+                  <option value="">All statuses</option>
+                  <option>Online</option>
+                  <option>Offline</option>
+                  <option>Expired</option>
+                  <option>Quota reached</option>
+                  <option>Suspended</option>
+                </select>
+              </div>
+              <table id="table">
+                <thead>
+                  <tr>
+                    <th>User</th>
+                    <th>Status</th>
+                    <th>Data usage</th>
+                    <th>Expiry</th>
+                    <th>Last connection</th>
+                    <th class="actionTitle">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="rows"></tbody>
+              </table>
+              <div id="empty" class="empty" hidden>
+                <div class="ico" data-icon="users"></div>
+                <h2 id="emptyTitle"></h2>
+                <p id="emptyText"></p>
+              </div>
             </div>
           </section>
           <form autocomplete="off" id="editor" hidden></form>
@@ -263,7 +287,19 @@
     <dialog id="modal" aria-labelledby="title">
       <form id="form" autocomplete="off"></form>
     </dialog>
+    <dialog id="decision" aria-labelledby="question" aria-describedby="reason">
+      <form method="dialog" autocomplete="off">
+        <div class="noticeMark"></div>
+        <h2 id="question"></h2>
+        <p id="reason"></p>
+        <div class="row actions">
+          <button autofocus value="cancel">Cancel</button
+          ><button class="primary" id="accept" value="yes"></button>
+        </div>
+      </form>
+    </dialog>
     <div hidden id="toast" role="status"></div>
+    <script src="/assets/management.js"></script>
     <script src="/assets/outbounds.js"></script>
     <script src="/assets/updates.js"></script>
     <script src="/assets/network.js"></script>

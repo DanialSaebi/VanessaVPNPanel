@@ -46,19 +46,23 @@ function outboundTools(row, item) {
     row.dataset.pending = "yes";
     markDirty();
   };
-  function discard() {
-    if (row.dataset.pending && !confirm("Discard pending JSON edits?")) return false;
+  async function discard() {
+    if (
+      row.dataset.pending &&
+      !(await decide("Discard JSON edits?", "Your pending changes will be lost.", "Discard"))
+    )
+      return false;
     delete row.dataset.pending;
     return true;
   }
-  find("close").onclick = () => {
-    if (discard()) {
+  find("close").onclick = async () => {
+    if (await discard()) {
       box.hidden = true;
       json.value = "";
     }
   };
   find("json").onclick = async () => {
-    if (!discard()) return;
+    if (!(await discard())) return;
     box.hidden = false;
     if (!field.value.trim()) {
       json.value = "";

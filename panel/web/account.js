@@ -5,6 +5,9 @@ $("mesh").innerHTML = Array.from(
     `<path d="M-20 ${200 + i * 2} C230 ${180 - i * 5} 290 ${400 - i * 2} 520 ${95 + i * 2} S740 ${110 + i * 3} 820 15"/>`,
 ).join("");
 const base = location.pathname;
+$("qrCode").src = $("bigQR").src = base + "/qr";
+$("expandQR").onclick = () => $("scan").showModal();
+$("done").onclick = () => $("scan").close();
 const size = (n) =>
   n === 0
     ? "0 B"
@@ -58,7 +61,7 @@ $("reveal").onclick = async () => {
     if (!res.ok) throw Error();
     const data = await res.json();
     if (document.hidden || $("access").hidden || $("account").hidden) return;
-    $("password").type = "text";
+
     $("password").value = data.password;
     btn.textContent = "Hide";
     hideTimer = setTimeout(conceal, 20000);
@@ -147,6 +150,7 @@ async function refresh() {
     }
     $("download").download = $("file").textContent = d.filename + ".ovpn";
   } catch {
+    $("scan").close();
     $("account").hidden = true;
     conceal();
     $("live").classList.add("off");

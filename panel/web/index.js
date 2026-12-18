@@ -5,9 +5,11 @@ function privateFields(root) {
     field.setAttribute("data-1p-ignore", "");
     field.setAttribute("data-lpignore", "true");
     field.setAttribute("data-bwignore", "");
-    if (field.type === "password" && CSS.supports("-webkit-text-security", "disc")) {
-      field.setAttribute("data-masked", "");
-      field.type = "text";
+    if (field.hasAttribute("data-masked")) {
+      if (!CSS.supports("-webkit-text-security", "disc")) {
+        field.removeAttribute("data-masked");
+        field.type = "password";
+      }
       field.spellcheck = false;
       field.autocapitalize = "off";
     }
@@ -15,6 +17,9 @@ function privateFields(root) {
 }
 privateFields(document);
 const shapes = {
+  qr: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h4v4 M14 20v1 M21 14v.1 M6.5 6.5h.1 M17.5 6.5h.1 M6.5 17.5h.1",
+  archive: "M3 4h18v5H3z M5 9v11h14V9 M10 13h4",
+
   link: "M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2",
   dashboard: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   globe: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M3 12h18 M12 3q-8 9 0 18 8-9 0-18Z",
@@ -139,6 +144,7 @@ let state,
   timer,
   busy = false;
 function msg(t) {
+  ($("modal").open ? $("modal") : document.body).append($("toast"));
   $("toast").textContent = t;
   $("toast").hidden = false;
   clearTimeout(timer);
@@ -187,6 +193,7 @@ async function post(path, data = {}, btn) {
               }[data.op] || "Unable to save. Check the details and try again.",
       );
     }
+    return res;
   } finally {
     if (btn) {
       btn.disabled = false;
@@ -194,7 +201,7 @@ async function post(path, data = {}, btn) {
     }
   }
 }
-$("auth").onsubmit = async (e) => {
+async function signIn(e) {
   e.preventDefault();
   $("authError").hidden = true;
   try {
@@ -206,10 +213,11 @@ $("auth").onsubmit = async (e) => {
     $("authError").textContent = err.message;
     $("authError").hidden = false;
   }
-};
+}
 async function logout(btn) {
   try {
-    if (dirty && !confirm("Discard your changes and sign out?")) return;
+    if (dirty && !(await decide("Sign out?", "Your unsaved changes will be lost.", "Sign out")))
+      return;
     await post("logout", {}, btn);
     dirty = false;
     location.reload();
@@ -399,6 +407,15 @@ async function refresh() {
       drawer(false);
       $("editor").replaceChildren();
       $("form").replaceChildren();
+      $("decision").close("cancel");
+      if (!$("auth")) {
+        const template = $("loginTemplate");
+        template.after(template.content.cloneNode(true));
+        $("auth")
+          .querySelectorAll("[data-icon]")
+          .forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
+        $("auth").onsubmit = signIn;
+      }
       $("login").hidden = false;
       $("main").hidden = true;
       $("boot").hidden = true;
@@ -408,6 +425,7 @@ async function refresh() {
     if (!res.ok) throw Error();
     const prior = state;
     state = await res.json();
+    $("auth")?.remove();
     $("adminName").textContent = state.adminName || "admin";
     $("wizard").hidden = !state.setup;
     if (state.setup) {
@@ -426,28 +444,6 @@ async function refresh() {
         prior.revision !== state.revision
       )
         openPage();
-      if (current === "subscriptions") {
-        const select = $("subscriber");
-        if (
-          select &&
-          !select.disabled &&
-          JSON.stringify(prior.users.map((u) => [u.username, u.can_share])) !==
-            JSON.stringify(state.users.map((u) => [u.username, u.can_share]))
-        ) {
-          const keep = select.value;
-          select.replaceChildren(
-            new Option("Select a user", ""),
-            ...state.users.map((u) => new Option(u.username, u.username)),
-          );
-          select.value = keep;
-          if (
-            select.value !== keep ||
-            prior.users.find((u) => u.username === keep)?.can_share !==
-              state.users.find((u) => u.username === keep)?.can_share
-          )
-            select.onchange();
-        }
-      }
     }
     $("boot").hidden = true;
     $("login").hidden = true;
@@ -498,8 +494,25 @@ function statusOf(r) {
   if (r.blocked) return "Quota reached";
   return state.up ? (r.active ? "Online" : "Offline") : "Unknown";
 }
+const filters = document.querySelectorAll("[data-filter]");
+for (const button of filters)
+  button.onclick = () => {
+    $("filter").value = button.dataset.filter;
+    $("search").value = "";
+    render();
+  };
 let previousRows = "";
 function render() {
+  for (const button of filters) {
+    const filter = button.dataset.filter;
+    button.setAttribute("aria-pressed", String(filter === $("filter").value));
+    button.querySelector("strong").textContent =
+      filter === "Online" && !state.up
+        ? "—"
+        : filter
+          ? state.users.filter((r) => statusOf(r) === filter).length
+          : state.users.length;
+  }
   const users = state.users.filter(
     (r) =>
       r.username.toLowerCase().includes($("search").value.trim().toLowerCase()) &&
@@ -537,7 +550,7 @@ const slug = (id) => aliases[id] || id;
 const pages = {
   overview: ["Workspace", "Overview", "dashboard"],
   users: ["Workspace", "Users", "users"],
-  subscriptions: ["Workspace", "Subscriptions", "link"],
+
   inbounds: ["Network", "Inbounds", "incoming"],
   outbounds: ["Network", "Outbounds", "outgoing"],
   groups: ["Network", "Domain groups", "globe"],
@@ -546,6 +559,7 @@ const pages = {
   profile: ["Administration", "Settings", "settings"],
   path: ["Administration", "Panel path", "panel"],
   admin: ["Administration", "Security", "lock"],
+  backups: ["Administration", "Backups", "archive"],
   updates: ["Administration", "Updates", "download"],
 };
 let group,
@@ -579,6 +593,7 @@ function closeDialog() {
 }
 $("modal").oncancel = closeDialog;
 function openDialog(title, body) {
+  $("form").onsubmit = (e) => e.preventDefault();
   $("form").innerHTML =
     `<div class="dialogHeader row between"><h2 id="title" tabindex="-1">${esc(title)}</h2>
  <button class="flat" type="button" aria-label="Close" onclick="closeDialog()">${icon("close")}</button></div>` +
@@ -594,7 +609,7 @@ function markDirty() {
   if (save) save.disabled = false;
 }
 $("editor").oninput = () => {
-  if (!["subscriptions", "updates"].includes(current)) markDirty();
+  if (!["backups", "updates"].includes(current)) markDirty();
 };
 window.addEventListener("beforeunload", (e) => {
   if (dirty) {
@@ -602,7 +617,7 @@ window.addEventListener("beforeunload", (e) => {
     e.returnValue = true;
   }
 });
-function openPage() {
+async function openPage() {
   if (!state || state.setup) return;
   const old = location.hash.slice(1);
   const next = Object.hasOwn(pages, old)
@@ -610,7 +625,10 @@ function openPage() {
     : Object.keys(pages).find((id) => state.path + slug(id) === location.pathname) || "overview";
   if (location.hash || location.pathname === state.path)
     history.replaceState(null, "", state.path + slug(next));
-  if (dirty && !confirm("Discard your unsaved changes?")) {
+  if (
+    dirty &&
+    !(await decide("Discard changes?", "Your edits on this page will be lost.", "Discard"))
+  ) {
     history.replaceState(null, "", state.path + slug(current));
     return;
   }
@@ -635,10 +653,8 @@ function openPage() {
   editor.dataset.section = next;
   $("shortcuts").hidden = !editor.hidden && next !== "profile";
   $("shortcuts").querySelector(".primary").hidden = next === "profile";
-  if (next === "subscriptions") {
-    subscription(selectedUser);
-    selectedUser = null;
-  } else if (next === "admin") admin();
+  if (next === "backups") backups();
+  else if (next === "admin") admin();
   else if (next === "updates") updates();
   else if (next === "path") pathSettings();
   else if (!editor.hidden) settings(next);
@@ -728,7 +744,8 @@ function rowActions(r) {
   const actions = [
     ["edit", "edit", "Edit user"],
     ["profile", "download", "Download profile"],
-    ["subscription", "link", "Subscription link"],
+    ["copyLink", "link", "Copy subscription link"],
+    ["subscription", "qr", "Subscription QR & access"],
     ["reset", "reset", "Reset usage"],
     ...(r.active ? [["kick", "exit", "Disconnect"]] : []),
     ["delete", "trash", "Delete user"],
@@ -752,11 +769,7 @@ function userAction(name, op) {
     msg("This user no longer exists.");
     return closeDialog();
   }
-  if (op === "subscription") {
-    selectedUser = name;
-    visit("subscriptions");
-    return;
-  }
+  if (op === "copyLink" || op === "subscription") return shareUser(r, op === "copyLink");
   if (op === "profile") return downloadProfile(r);
   if (op === "edit") return edit(r);
   const labels = {
@@ -875,7 +888,7 @@ function edit(r) {
     r ? "Edit user" : "Add user",
     `
  <label>Username<input required name="name" pattern="[a-zA-Z0-9_\\-]{1,32}" value="${esc(r?.username || "")}" autocomplete="off" ${r ? "readonly" : ""}></label>
- <label>${r ? "VPN password (optional, revokes full links)" : "Password"}<input type="password" name="password" minlength="10" maxlength="100" placeholder="10+ ASCII characters, no spaces" autocomplete="off" ${r ? "" : "required"}></label>
+ <label>${r ? "VPN password (optional, replaces full link)" : "Password"}<input type="text" data-masked name="password" minlength="10" maxlength="100" placeholder="10+ ASCII characters, no spaces" autocomplete="off" ${r ? "" : "required"}></label>
  <div class="tools"><button type="button" id="copyName">Copy username</button>
  <button type="button" id="copyPass">Copy entered password</button></div>
  <label>Inbound access</label>
@@ -927,81 +940,6 @@ function pathSettings() {
   $("path").oninput();
   $("copyAddress").onclick = () => copyValue($("preview").textContent);
 }
-let selectedUser;
-function subscription(selected) {
-  const editor = $("editor");
-  const options = state.users
-    .map(
-      ({ username }) =>
-        `<option value="${esc(username)}" ${selected === username ? "selected" : ""}>${esc(username)}</option>`,
-    )
-    .join("");
-  editor.innerHTML = `<section class="card sheet"><div class="intro"><h2>Private account link</h2>
- <p>Anyone with the link can see usage, limits and expiry. Creating a link replaces the previous one.</p></div>
- <div class="fields"><label>User<select id="subscriber" required><option value="">Select a user</option>${options}</select></label>
- <label class="member"><input id="shareAccess" type="checkbox">Include VPN password and OpenVPN downloads</label>
- <small id="accessNote"></small>
- <label>Account URL<input id="subUrl" readonly placeholder="Create a link to share"></label>
- <div class="row actions"><button type="button" class="flat bad" id="revoke">Revoke</button>
- <button type="button" id="copySub" disabled>Copy</button>
- <button type="submit" class="primary" id="issue">Create link</button></div><p id="err" role="status"></p></div></section>`;
-  const field = $("subUrl"),
-    pick = $("subscriber");
-  const access = $("shareAccess");
-  pick.onchange = () => {
-    access.checked = false;
-    access.disabled = !state.users.find((u) => u.username === pick.value)?.can_share;
-    $("accessNote").textContent =
-      pick.value && access.disabled
-        ? "Save the VPN password in Edit user to enable credential sharing."
-        : "Anyone with a full link can sign in as this user. Share it privately.";
-    field.value = "";
-    $("err").textContent = "";
-    $("copySub").disabled = true;
-    $("issue").disabled = $("revoke").disabled = !pick.value;
-  };
-  pick.onchange();
-  async function issue(revoke) {
-    const name = pick.value;
-    if (!name || pick.disabled) return;
-    if (revoke && !confirm("Revoke the subscription link for " + name + "?")) return;
-    pick.disabled = $("issue").disabled = $("revoke").disabled = true;
-    try {
-      const response = await fetch("subscription", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, revoke, access: access.checked }),
-      });
-      if (!response.ok) throw Error();
-      field.value = (await response.json()).url;
-      if (!field.isConnected) return;
-      $("copySub").disabled = revoke;
-      $("err").textContent = revoke
-        ? "Link revoked."
-        : "Copy the link now. It cannot be shown again.";
-      if (!revoke) field.select();
-    } catch {
-      if (field.isConnected) $("err").textContent = "Unable to update link.";
-    } finally {
-      if (field.isConnected) pick.disabled = $("issue").disabled = $("revoke").disabled = false;
-    }
-  }
-  $("editor").onsubmit = (e) => {
-    e.preventDefault();
-    issue(false);
-  };
-  $("revoke").onclick = () => issue(true);
-  $("copySub").onclick = async () => {
-    field.select();
-    try {
-      await navigator.clipboard.writeText(field.value);
-      msg("Link copied");
-    } catch {
-      msg("Copy the selected link manually.");
-    }
-  };
-}
-
 function choices(items, selected) {
   return Object.entries(items)
     .map(
@@ -1015,7 +953,7 @@ function admin() {
   show(
     "admin",
     "Admin password",
-    '<label>Current password<input type="password" name="old" autocomplete="off" required></label><label>New password<input type="password" name="password" minlength="14" maxlength="128" autocomplete="off" required></label><small>Use at least 14 characters. Saving signs out all admin sessions.</small>',
+    '<label>Current password<input type="text" data-masked name="old" autocomplete="off" required></label><label>New password<input type="text" data-masked name="password" minlength="14" maxlength="128" autocomplete="off" required></label><small>Use at least 14 characters. Saving signs out all admin sessions.</small>',
   );
 }
 refresh();

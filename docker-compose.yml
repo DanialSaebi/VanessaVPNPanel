@@ -34,7 +34,7 @@ services:
   edge:
     <<: *default
     container_name: VanessaVPNPanel-edge
-    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.11.1
+    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.12.0
     entrypoint: ["/bin/sh", "/edge.sh"]
     environment:
       DOMAIN: ${DOMAIN:?Set DOMAIN}
@@ -54,7 +54,7 @@ services:
       retries: 30
     <<: *default
     container_name: VanessaVPNPanel-panel
-    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.11.1
+    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.12.0
     environment:
       TZ: Asia/Tehran
       PANEL_PORT: ${PANEL_PORT:-9443}
@@ -67,7 +67,7 @@ services:
       panel: {condition: service_healthy}
     <<: *default
     container_name: VanessaVPNPanel-vpn
-    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.11.1
+    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.12.0
     entrypoint: ["/opt/entrypoint.sh"]
     environment:
       TZ: "IRST-3:30"

@@ -48,7 +48,7 @@ Version 1.11.0 imports users, usage, memberships and subscriptions from SQLite i
 If you previously ran the official 1.9 or 1.10 Compose file without the menu, run this once from the dedicated root-owned installation directory. Running `docker compose up -d` alone does not register host tools.
 
 ```sh
-docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:1.11.1 cat /bundle/connect.sh | sh
+docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:1.12.0 cat /bundle/connect.sh | sh
 ```
 
 ## Panel settings
@@ -58,7 +58,8 @@ docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:1.11.1 cat /bundle/con
 - **Inbounds** supports one to eight independent TCP ports. Open each port in the firewall. Editing a port retains memberships. Remove dependent rules before deleting an inbound.
 - **Outbounds** converts VLESS links and individual Xray outbound JSON. Manual tests report exit IP, estimated country and HTTPS round-trip time to Cloudflare. The speed test downloads 5 MB and uploads 1 MB. Cloudflare sees the exit IP.
 - **Routing table** uses the first match. Place specific rules above All traffic. Iran lists are bundled.
-- **Subscriptions** shows time remaining from account creation or first connection. Only share full links with the account owner. They allow profile downloads and password copying.
+- **Users** creates a private link for each new account. Copy it from the row or open its QR code to replace or revoke it. The default link includes VPN credentials and profile downloads. Share it only with the account owner. Changing the password replaces full links. Older links remain valid but must be replaced to copy them again from Users.
+- **Backups** downloads an encrypted, compressed `.vvp` file with accounts, recorded usage, subscriptions and network settings. Keep the passphrase separately. Restore replaces these records, including previous link permissions. Disconnect users first and match the inbound IDs. Public ports, hostnames, admin credentials and certificates stay on the destination server. Use the full CLI backup for disaster recovery.
 
 ## Deployment and development
 

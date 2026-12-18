@@ -8,16 +8,16 @@ trap 'rm -r -- "$tmp"' EXIT
 curl -fsSL --retry 3 --connect-timeout 12 --max-time 90 https://www.ipdeny.com/ipblocks/data/aggregated/ir-aggregated.zone -o "$tmp/iran-ip.txt"
 curl -fsSL --retry 3 --connect-timeout 12 --max-time 90 https://github.com/bootmortis/iran-hosted-domains/releases/latest/download/domains.txt -o "$tmp/iran-sites.txt"
 python3 -I - "$root" "$tmp" <<'PY'
-import os
 import sys
+from pathlib import Path
 
 sys.path.insert(0, sys.argv[1])
 from panel.domain.routing import iran
 
-os.chdir(sys.argv[2])
+directory = Path(sys.argv[2])
 for kind in ("iran-ip", "iran-sites"):
     try:
-        iran(kind)
+        iran(kind, directory)
     except (OSError, ValueError):
         sys.exit(f"Invalid {kind} list. Existing lists kept.")
 PY

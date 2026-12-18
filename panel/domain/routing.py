@@ -185,8 +185,10 @@ def bundled(name):
     return asset if asset.is_file() else Path(name)
 
 
-def iran(kind):
-    lines = bundled(kind + ".txt").read_text().splitlines()
+def iran(kind, directory=None):
+    filename = kind + ".txt"
+    source = bundled(filename) if directory is None else directory / filename
+    lines = source.read_text().splitlines()
     check(len(lines) > 100)
     if kind == "iran-ip":
         return [str(ipaddress.IPv4Network(line)) for line in lines]

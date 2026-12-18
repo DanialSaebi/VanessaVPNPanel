@@ -142,7 +142,7 @@ def finish_setup(data):
 
 
 sessions = {}
-users = PostgresUsers()
+users = PostgresUsers(vault.encrypt)
 
 
 def hash_password(password):
