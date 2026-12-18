@@ -6,51 +6,23 @@
 
 An OpenVPN panel with user quotas, subscriptions and Xray routing.
 
-## Docker Compose
+## Server installation
 
-Use an x86_64 server with TUN and Docker Compose v2. Point your domain at the server and open TCP 80, 9443 and 8443–8450. Run as root in a dedicated empty directory. If you already uploaded [docker-compose.yml](docker-compose.yml), start at the domain line.
+Use Ubuntu 26.04 LTS or Debian 13 on x86_64 with systemd, TUN and root or sudo access. We recommend separate DNS records pointing to the server, for example `panel.example.org` for the panel and `vpn.example.org` for OpenVPN. Use DNS only for the VPN record.
 
-```sh
-mkdir -p /opt/VanessaVPNPanel && cd /opt/VanessaVPNPanel
-docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:1.10.0 cat /bundle/docker-compose.yml > docker-compose.yml
-printf 'DOMAIN=vpn.example.org\n' > .env
-docker compose run --rm --no-deps -T panel cat /bundle/connect.sh | sh
-docker compose exec -T panel cat /data/initial
-```
-
-Replace `vpn.example.org` with your domain. Sign in at `https://vpn.example.org:9443` as `admin` with the temporary password from the last command. Retry that command after a few seconds if needed.
-
-The `connect.sh` line starts the stack, installs `vanessa` on the host and enables **Administration → Updates** on systemd servers. The panel only gets a dedicated update socket. If you already ran `docker compose up -d`, run just the `connect.sh` line once in the same directory. You can also copy it from Updates.
-
-### Connect an existing v1.9.0 Compose installation
-
-Run only this command from the existing directory. Keep `.env`, `data` and `tls` intact. VPN sessions briefly disconnect during the upgrade.
-
-```sh
-docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:1.10.0 cat /bundle/connect.sh | sh
-```
-
-Use the official Compose file in a dedicated root-owned directory with protected parent directories. Register one stack per host. Custom paths support v1.10.0 onward. Without systemd, update with option **2** in `vanessa`.
-
-## Server menu
-
-After installation, run this from any directory to open the menu.
-
-```sh
-vanessa
-```
-
-The menu shows the configured panel URL and Docker container states for the panel, OpenVPN and HTTPS proxy. Press Enter to refresh. Choose one service or all three for restart and live logs.
-
-For a new server or an older installation, open the menu with the command below. Choose **1** to install or **2** to update. Both register `vanessa` in `/usr/local/bin`. Restore also registers it. Uninstall removes it. An existing unrelated command at that path is left untouched.
-
-The menu uses `sudo` automatically for non-root accounts. If you have no sudo access, log in as root.
+Open TCP 80, the panel port (default 9443) and one VPN port (default 8443).
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/menu.sh | sh
 ```
 
-If curl is missing, run `sudo apt-get update && sudo apt-get install -y curl ca-certificates` first. Omit `sudo` as root.
+Choose **1** and enter both hosts, ports and panel path. The script installs dependencies, extracts Compose from the application image, starts the services and registers `vanessa` and web updates. No Git or local build is required. If curl is missing, run `sudo apt-get update && sudo apt-get install -y curl ca-certificates` first. Omit sudo as root.
+
+Sign in as `admin` with the temporary password printed in the terminal. If you skip VLESS, traffic stays blocked until you configure the default outbound.
+
+## Server menu
+
+Run `vanessa` to open the menu. Cancelling an operation returns to the menu.
 
 | Option | Action |
 | --- | --- |
@@ -65,38 +37,29 @@ If curl is missing, run `sudo apt-get update && sudo apt-get install -y curl ca-
 | 9 · Select version | Install a specific release on a fresh server or switch an existing panel to that version. |
 | 0 · Exit | Close the menu. |
 
-**Admin reset** requires root or sudo access to the server. Choose **8**, type `RESET`, enter a new username (Enter selects `admin`) and type the new password twice. Use 1–32 letters, digits, dots, underscores or hyphens for the username and 14–128 characters for the password. Input is hidden for passwords. Only the panel restarts. All admin sessions end and VPN accounts stay unchanged.
+## Updates and migration
 
-### Versions and updates
+Make a full backup with **4** before upgrading. Keep the unencrypted ZIP private. Choose **2** or **Administration → Updates** to upgrade. VPN sessions disconnect during the update.
 
-For older managed installations, run the online menu above once and choose **2** to migrate `compose.yaml`. Select releases from 1.9.0 onward with **9** or **Administration → Updates** on managed systemd hosts. Take a full backup before downgrading.
+Version 1.11.0 imports users, usage, memberships and subscriptions from SQLite into PostgreSQL 18 Alpine. The original database stays on disk. New ZIPs include a portable snapshot of the account table and the images. Restore trusted ZIPs with **5**. To return to SQLite, restore a pre-upgrade backup.
 
-Only two application images are pulled. They include Xray, the HTTPS proxy, management tools and Iranian routing lists. A fresh server still needs system prerequisites. Certificate issuance and release checks use the network.
-
-For offline image transfer, copy both `*-amd64.tar.gz` files, the Compose file, `SHA256SUMS` and `VERSION` from the [same release](https://github.com/DanialSaebi/VanessaVPNPanel/releases) into an empty directory. Run these commands, then continue with the domain setting above.
+If you previously ran the official 1.9 or 1.10 Compose file without the menu, run this once from the dedicated root-owned installation directory. Running `docker compose up -d` alone does not register host tools.
 
 ```sh
-sha256sum -c SHA256SUMS
-docker load -i panel-amd64.tar.gz
-docker load -i vpn-amd64.tar.gz
+docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:1.11.0 cat /bundle/connect.sh | sh
 ```
 
-### First installation
+## Panel settings
 
-We recommend **Ubuntu 26.04 LTS** or **Debian 13** on x86_64 with TUN enabled. Point your domain to the server and open TCP 80, the panel port and eight consecutive VPN ports.
+- **Settings** lets you change the panel hostname and VPN address independently. Configure DNS first. The host service reverts the change if the new certificate fails validation. Keep old panel DNS records pointing here for previous subscription URLs.
+- **OpenVPN** uses the profile address as a default. Users may edit `remote` to another hostname or IP reaching the same server and port. Old profiles keep working while their endpoint remains reachable.
+- **Inbounds** supports one to eight independent TCP ports. Open each port in the firewall. Editing a port retains memberships. Remove dependent rules before deleting an inbound.
+- **Outbounds** converts VLESS links and individual Xray outbound JSON. Manual tests report exit IP, estimated country and HTTPS round-trip time to Cloudflare. The speed test downloads 5 MB and uploads 1 MB. Cloudflare sees the exit IP.
+- **Routing table** uses the first match. Place specific rules above All traffic. Iran lists are bundled.
+- **Subscriptions** shows time remaining from account creation or first connection. Only share full links with the account owner. They allow profile downloads and password copying.
 
-Choose **1**. Sign in as `admin` with the temporary password printed in the terminal. If you skip VLESS, the default route stays blocked until you configure an outbound.
+## Deployment and development
 
-### Backup and restore
+One application image runs the panel, HTTPS and VPN services. The official PostgreSQL image uses a private Unix socket without a published port. The [release archive](https://github.com/DanialSaebi/VanessaVPNPanel/releases/latest) `vanessa-amd64.tar.gz` contains both images. Keep `data`, `tls`, `postgres` and `.env` private.
 
-Option **4** includes accounts, usage, settings, certificates, application files and Docker images. Store a private copy off the server. The ZIP is unencrypted.
-
-To migrate, copy the ZIP to `/opt` on the new server and choose **5**. Restore only trusted exports because the archive contains executable code. Restore checks the ZIP and database and creates a full backup before replacing an existing panel. The smaller automatic update backups are separate from these ZIPs. Updates and restores briefly interrupt VPN connections.
-
-## Routing
-
-Edit **Domain groups**. In **Routing table**, select a group under **Match**, choose its outbound and save. Put specific rules above **All traffic**.
-
-VLESS imports include TCP/RAW, WebSocket, gRPC, HTTPUpgrade, XHTTP, mKCP and Hysteria 2. Xray checks transport compatibility with TLS, REALITY and Vision. Save routing again after updating to apply the bundled Iran lists to existing rules.
-
-Keep subscription links private. They expose VPN credentials.
+[Project structure and formatting](docs/development.md)

@@ -9,38 +9,71 @@ x-default: &default
       max-size: "5m"
       max-file: "2"
       compress: "true"
+volumes:
+  pg-socket:
 services:
+  database:
+    <<: *default
+    image: postgres:18-alpine
+    network_mode: none
+    environment:
+      POSTGRES_DB: vanessa
+      POSTGRES_INITDB_ARGS: "--auth-local=peer --auth-host=scram-sha-256"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        export POSTGRES_PASSWORD="$$(head -c 36 /dev/urandom | base64)"
+        echo 'CREATE ROLE root LOGIN; GRANT CREATE ON SCHEMA public TO root;' > /docker-entrypoint-initdb.d/vanessa.sql
+        exec docker-entrypoint.sh postgres -c listen_addresses=
+    volumes: ["./postgres:/var/lib/postgresql","pg-socket:/var/run/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "psql -U root -d vanessa -Atqc 'SELECT 1' | grep -qx 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
   edge:
     <<: *default
     container_name: VanessaVPNPanel-edge
-    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.10.0
+    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.11.0
     entrypoint: ["/bin/sh", "/edge.sh"]
     environment:
       DOMAIN: ${DOMAIN:?Set DOMAIN}
+      SUB_DOMAINS: ${SUB_DOMAINS:-}
       XDG_DATA_HOME: /data
       XDG_CONFIG_HOME: /config
       TZ: "IRST-3:30"
     ports: ["80:80","${PANEL_PORT:-9443}:9443"]
     volumes: ["./tls:/data"]
   panel:
+    depends_on:
+      database: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/favicon.svg', timeout=2)"]
+      interval: 3s
+      timeout: 4s
+      retries: 30
     <<: *default
     container_name: VanessaVPNPanel-panel
-    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.10.0
+    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.11.0
     environment:
       TZ: Asia/Tehran
       PANEL_PORT: ${PANEL_PORT:-9443}
       VPN_BASE: ${VPN_BASE:-8443}
       DOMAIN: ${DOMAIN}
-    volumes: ["./data:/data","/var/lib/vanessa-updates:/var/lib/vanessa-updates:ro"]
+      VPN_DOMAIN: ${VPN_DOMAIN:-}
+    volumes: ["pg-socket:/var/run/postgresql:ro","./data:/data","/var/lib/vanessa-updates:/var/lib/vanessa-updates:ro"]
   openvpn:
+    depends_on:
+      panel: {condition: service_healthy}
     <<: *default
     container_name: VanessaVPNPanel-vpn
-    image: ghcr.io/danialsaebi/vanessavpnpanel/vpn:1.10.0
+    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.11.0
+    entrypoint: ["/opt/entrypoint.sh"]
     environment:
       TZ: "IRST-3:30"
       VPN_BASE: ${VPN_BASE:-8443}
     cap_add: [NET_ADMIN]
     devices: ["/dev/net/tun:/dev/net/tun"]
-    ports: ["${VPN_RANGE:-8443-8450}:8443-8450/tcp"]
-    volumes: ["./data:/data"]
+    ports: ["${VPN_BASE:-8443}:8443/tcp"] # managed-inbounds
+    volumes: ["pg-socket:/var/run/postgresql:ro","./data:/data"]
     stop_grace_period: 15s

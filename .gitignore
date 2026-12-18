@@ -29,3 +29,4 @@ __pycache__/
 *.bak
 *.p12
 *.pfx
+/postgres/

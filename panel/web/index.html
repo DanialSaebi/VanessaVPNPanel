@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
+  <title>VanessaVPN · Gateway</title>
+  <link rel="stylesheet" href="/assets/index.css" />
+  <body>
+    <div id="boot">
+      <div>
+        <div class="orbit" data-icon="logo"></div>
+        <div id="bootText" role="status">Connecting to gateway…</div>
+      </div>
+    </div>
+    <div id="wizard" hidden>
+      <form autocomplete="off" class="card" id="onboard" novalidate>
+        <div class="brand"></div>
+        <div class="row between"><b>Gateway setup</b><span id="counter"></span></div>
+        <progress id="steps" max="3" value="1"></progress>
+        <fieldset>
+          <h1>Secure your panel</h1>
+          <p>Replace the temporary admin password.</p>
+          <label
+            >New password<input
+              required
+              id="newAdmin"
+              type="password"
+              minlength="14"
+              maxlength="128"
+              autocomplete="off"
+          /></label>
+          <small>At least 14 characters</small>
+          <label
+            >Confirm password<input required id="repeatAdmin" type="password" autocomplete="off"
+          /></label>
+        </fieldset>
+        <fieldset hidden>
+          <h1>Connect an outbound</h1>
+          <p>Skip to add VLESS later. VPN traffic stays blocked until you add an outbound.</p>
+          <label
+            >VLESS link<input
+              id="firstLink"
+              type="password"
+              autocomplete="off"
+              placeholder="vless://"
+          /></label>
+        </fieldset>
+        <fieldset hidden>
+          <h1>DNS &amp; profile</h1>
+          <label>DNS servers<input id="firstDNS" value="1.1.1.1,8.8.8.8" /></label>
+          <label>OpenVPN filename<input id="firstFile" maxlength="63" value="VanessaVPN" /></label>
+          <small>Skip to use the defaults.</small>
+        </fieldset>
+        <p id="setupError" class="bad" role="alert"></p>
+        <div class="row actions">
+          <button id="prevStep" type="button" class="flat">Back</button>
+          <button id="skipStep" type="button">Skip</button>
+          <button id="nextStep" class="primary">Continue</button>
+        </div>
+      </form>
+    </div>
+    <div id="login" hidden>
+      <div class="split card">
+        <div class="art">
+          <div class="brand"></div>
+          <div class="row"><i data-icon="lock"></i>OpenVPN administration</div>
+        </div>
+        <form id="auth">
+          <h1>Sign in</h1>
+          <p>Manage your VanessaVPN gateway.</p>
+          <label>Username<input name="name" autocomplete="username" required /></label>
+          <label for="pw">Password</label>
+          <div class="secret">
+            <input
+              id="pw"
+              name="password"
+              type="password"
+              required
+              autocomplete="current-password"
+            /><button
+              type="button"
+              class="flat"
+              aria-label="Show password"
+              onclick="reveal(this)"
+              data-icon="eye"
+            ></button>
+          </div>
+          <p class="bad" role="alert" id="authError" hidden></p>
+          <button class="primary">Sign in <i data-icon="arrow"></i></button>
+        </form>
+      </div>
+    </div>
+    <div hidden id="main">
+      <div id="shade" hidden onclick="drawer(false)"></div>
+      <aside id="rail">
+        <div class="row between">
+          <div class="brand"></div>
+          <button
+            class="flat mobile"
+            data-icon="close"
+            aria-label="Close navigation"
+            onclick="drawer(false)"
+          ></button>
+        </div>
+        <nav id="pages" aria-label="Main"></nav>
+        <div class="account row">
+          <span class="avatar" data-icon="person"></span>
+          <div class="grow" style="overflow-wrap: anywhere">
+            <span id="adminName">Admin</span><small>Administrator</small>
+          </div>
+          <button
+            onclick="logout(this)"
+            class="flat"
+            data-icon="exit"
+            title="Sign out"
+            aria-label="Sign out"
+          ></button>
+        </div>
+      </aside>
+      <main>
+        <header class="row">
+          <button
+            class="mobile flat"
+            id="toggle"
+            aria-expanded="false"
+            aria-controls="rail"
+            aria-label="Open navigation"
+            data-icon="menu"
+            onclick="drawer(true)"
+          ></button>
+          <div class="row crumb">
+            <i data-icon="panel"></i><span id="group"></span><i data-icon="chevron"></i
+            ><b id="crumb"></b>
+          </div>
+          <div class="grow"></div>
+          <button id="sync" class="flat" onclick="refresh()" aria-label="Refresh dashboard">
+            <span id="updated"></span><i class="pulse"></i><b id="liveLabel">Live</b>
+          </button>
+        </header>
+        <div class="workspace">
+          <div class="heading row between">
+            <h1 id="pageName" tabindex="-1"></h1>
+            <div class="row" id="shortcuts">
+              <button onclick="downloadProfile()" aria-label="Download profile">
+                <i data-icon="download"></i><span>Download profile</span>
+              </button>
+              <button class="primary" onclick="edit()"><i data-icon="plus"></i>Add user</button>
+            </div>
+          </div>
+          <p class="bad" id="warn" role="alert"></p>
+          <section id="overview">
+            <section class="gateway card">
+              <div id="landscape" aria-hidden="true"></div>
+              <span class="chip" id="status"></span>
+              <h2 id="domain"></h2>
+              <div class="row protocol">
+                <i data-icon="shield"></i>OpenVPN<span></span><i data-icon="server"></i>TCP
+                <span id="vpnPort"></span>
+              </div>
+            </section>
+            <div class="metrics">
+              <a href="users" class="card metric">
+                <div>
+                  <div class="row"><i data-icon="users"></i>Total users</div>
+                  <strong id="total"></strong>
+                </div>
+                <div class="faces" id="faces" aria-hidden="true"></div>
+              </a>
+              <a href="users" id="onlineLink" class="card metric">
+                <div>
+                  <div class="row"><i data-icon="activity"></i>Connected</div>
+                  <strong id="active"></strong>
+                </div>
+                <svg class="meter" viewBox="0 0 56 56" aria-hidden="true">
+                  <circle cx="28" cy="28" r="23" />
+                  <circle id="portion" pathLength="100" cx="28" cy="28" r="23" />
+                  <text id="percent" x="28" y="32" text-anchor="middle"></text>
+                </svg>
+              </a>
+              <div class="card metric">
+                <div>
+                  <div class="row"><i data-icon="transfer"></i>Total traffic</div>
+                  <strong id="usage"></strong>
+                </div>
+                <div id="bars" aria-label="Traffic by user, up to ten largest totals"></div>
+              </div>
+            </div>
+            <div class="panels">
+              <section class="card">
+                <div class="panelHead row between">
+                  <h2>Recent connections</h2>
+                  <a href="users" class="flat">View users <i data-icon="arrow"></i></a>
+                </div>
+                <div id="recent"></div>
+              </section>
+              <section class="card">
+                <div class="panelHead"><h2>Network</h2></div>
+                <div class="links">
+                  <a href="inbounds"
+                    ><i class="ico" data-icon="incoming"></i>
+                    <div class="grow"><small>Inbounds</small><b id="listeners"></b></div>
+                    <i data-icon="chevron"></i
+                  ></a>
+                  <a href="outbounds"
+                    ><i class="ico" data-icon="outgoing"></i>
+                    <div class="grow"><small>Default outbound</small><b id="target"></b></div>
+                    <i data-icon="chevron"></i
+                  ></a>
+                  <a href="dns"
+                    ><i class="ico" data-icon="globe"></i>
+                    <div class="grow"><small>DNS servers</small><b id="resolvers"></b></div>
+                    <i data-icon="chevron"></i
+                  ></a>
+                </div>
+              </section>
+            </div>
+          </section>
+          <section class="card accounts" id="accounts" hidden>
+            <div class="row tools">
+              <h2>User directory</h2>
+              <div class="search">
+                <i data-icon="search"></i
+                ><input
+                  id="search"
+                  type="search"
+                  placeholder="Search users"
+                  aria-label="Search users"
+                  oninput="render()"
+                />
+              </div>
+              <select id="filter" aria-label="Filter by status" onchange="render()">
+                <option value="">All statuses</option>
+                <option>Online</option>
+                <option>Offline</option>
+                <option>Expired</option>
+                <option>Quota reached</option>
+                <option>Suspended</option>
+              </select>
+            </div>
+            <table id="table">
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Status</th>
+                  <th>Data usage</th>
+                  <th>Expiry</th>
+                  <th>Last connection</th>
+                  <th class="actionTitle">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+            <div id="empty" class="empty" hidden>
+              <div class="ico" data-icon="users"></div>
+              <h2 id="emptyTitle"></h2>
+              <p id="emptyText"></p>
+            </div>
+          </section>
+          <form autocomplete="off" id="editor" hidden></form>
+        </div>
+      </main>
+    </div>
+    <dialog id="modal" aria-labelledby="title">
+      <form id="form" autocomplete="off"></form>
+    </dialog>
+    <div hidden id="toast" role="status"></div>
+    <script src="/assets/outbounds.js"></script>
+    <script src="/assets/updates.js"></script>
+    <script src="/assets/network.js"></script>
+    <script src="/assets/index.js"></script>
+  </body>
+</html>

@@ -120,8 +120,19 @@ status() {
 }
 
 dashboard() {
-  printf '\n  %s◆  VanessaVPNPanel%s\n' "$teal" "$reset"
-  printf '  %s──────────────────────────────────────%s\n' "$muted" "$reset"
+  width=$(tput cols 2>/dev/null || echo 80)
+  printf '\n%s' "$teal"
+  if [ "$width" -ge 60 ]; then
+    cat <<'BANNER'
+  ██╗   ██╗  ▄▀█ █▄ █ █▀▀ █▀ █▀ ▄▀█   █ █ █▀█ █▄ █
+  ╚██╗ ██╔╝  █▀█ █ ▀█ ██▄ ▄█ ▄█ █▀█   ▀▄▀ █▀▀ █ ▀█
+   ╚████╔╝   ──────────────────────────────────────
+    ╚═══╝      VanessaVPNPanel  ·  SERVER CONSOLE
+BANNER
+  else
+    printf '  ◢◤ VanessaVPNPanel\n'
+  fi
+  printf '%s  %s──────────────────────────────────────%s\n' "$reset" "$muted" "$reset"
   ready=no
   if [ ! -f "$root/.env" ]; then
     printf '  %sNot installed · Choose 1 to set up%s\n' "$amber" "$reset"
@@ -134,6 +145,7 @@ dashboard() {
       status panel 'Panel'
       status openvpn 'OpenVPN'
       status edge 'HTTPS proxy'
+      status database 'PostgreSQL 18'
     else
       printf '  %sDocker unavailable%s\n' "$amber" "$reset"
     fi
@@ -152,13 +164,14 @@ service_action() {
     echo "An installed panel and a running Docker daemon are required."
     return
   fi
-  printf '\n  1) All   2) Panel   3) OpenVPN   4) HTTPS proxy   0) Back\n  Service: '
+  printf '\n  1) All   2) Panel   3) OpenVPN   4) HTTPS proxy   5) Database   0) Back\n  Service: '
   read -r service || exit 0
   case "$service" in
     1) set -- ;;
     2) set -- panel ;;
     3) set -- openvpn ;;
     4) set -- edge ;;
+    5) set -- database ;;
     *) return ;;
   esac
   if [ "$choice" = 6 ]; then
@@ -278,8 +291,8 @@ bundle() {
     requested=$1
   fi
   select_version "$requested"
-  if [ "$root" != /opt/VanessaVPNPanel ] && [ "$(printf '%s\n' 1.10.0 "$version" | sort -V | head -1)" != 1.10.0 ]; then
-    echo "Custom Compose paths require v1.10.0 or later." >&2
+  if [ -f "$root/data/postgres.ready" ] && [ "$(printf '%s\n' 1.11.0 "$version" | sort -V | head -1)" != 1.11.0 ]; then
+    echo "PostgreSQL requires v1.11.0 or later. Restore an older backup to downgrade." >&2
     return 1
   fi
   image=ghcr.io/danialsaebi/vanessavpnpanel/panel:$version
@@ -305,20 +318,24 @@ deploy() {
   bootstrap install
   bundle "${2:-}"
   if [ "$mode" = install ]; then
-    mkdir -p "$root"
-    cp -a "$tmp/." "$root/"
-    sh "$root/install.sh" </dev/tty
+    if [ -f "$tmp/listeners.py" ]; then
+      python3 "$tmp/install.py" "$root" </dev/tty
+    else
+      mkdir -p "$root"
+      cp -a "$tmp/." "$root/"
+      sh "$root/install.sh" </dev/tty
+    fi
   else
     sh "$tmp/update.sh" "$root" </dev/null
   fi
 }
 
-menu() {
-  while :; do
-    dashboard
-    read -r choice || exit 0
+action() {
+    trap - INT
+    tmp=$(mktemp -d)
+    trap cleanup EXIT
     case "$choice" in
-      '') rm -f "$tmp/latest"; continue ;;
+      '') rm -f "$tmp/latest"; return ;;
       8)
         if [ "$ready" != yes ]; then
           echo "An installed panel and a running Docker daemon are required."
@@ -327,12 +344,12 @@ menu() {
         else
           (cd "$root" && python3 -I admin_auth.py) || :
         fi
-        continue ;;
+        return ;;
       9)
         echo "Releases: https://github.com/DanialSaebi/VanessaVPNPanel/releases"
-        printf '  Version (e.g. 1.10.0, Enter to cancel): '
+        printf '  Version (e.g. 1.11.0, Enter to cancel): '
         read -r selected || exit 0
-        [ -n "$selected" ] || continue
+        [ -n "$selected" ] || return
         mode=install
         if [ -f "$root/.env" ]; then
           mode=update
@@ -341,9 +358,9 @@ menu() {
         printf '  Install selected version? [y/N] '
         read -r answer || exit 0
         case "$answer" in y|Y|yes|YES) deploy "$mode" "$selected"; return ;; esac
-        continue ;;
-      0) exit 0 ;;
-      6|7) service_action; continue ;;
+        return ;;
+      0) return ;;
+      6|7) service_action; return ;;
       1) deploy install; return ;;
       2) deploy update; return ;;
       3|4|5)
@@ -362,6 +379,19 @@ menu() {
         return ;;
       *) echo "Choose a number from 0 to 9." ;;
     esac
+}
+
+menu() {
+  trap ':' INT
+  while :; do
+    dashboard
+    read -r choice || { [ -t 0 ] && continue; break; }
+    [ "$choice" != 0 ] || break
+    set +e
+    ( set -e; action )
+    set -e
+    rm -f "$tmp/latest"
+    if [ -f /etc/vanessa-panel.path ]; then root=$(cat /etc/vanessa-panel.path); else root=/opt/VanessaVPNPanel; fi
   done
 }
 

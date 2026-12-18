@@ -1,9 +1,9 @@
 name: Publish stable release
 on:
   push:
-    tags: ['v*.*.*']
+    tags: ["v*.*.*"]
     branches: [main]
-    paths: ['.github/workflows/release.yml']
+    paths: [".github/workflows/release.yml"]
   workflow_dispatch:
 
 permissions:
@@ -34,52 +34,38 @@ jobs:
       - name: Validate version and test
         if: env.TAG != ''
         run: |
-          python3 prepare_images.py
+          python3 build/prepare_images.py
           python3 -m unittest -q
           DOMAIN=example.org docker compose config -q
       - name: Build Linux amd64 images
         if: env.TAG != ''
         run: |
-          : > "$RUNNER_TEMP/publish-images"
-          for component in panel vpn; do
-            file=Panel
-            if [ "$component" = vpn ]; then file=Dockerfile; fi
-            image=ghcr.io/${GITHUB_REPOSITORY,,}/$component:${TAG#v}
-            if docker pull --platform linux/amd64 "$image"; then
-              test "$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.source" }}' "$image")" = "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-              test "$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$image")" = "${TAG#v}"
-              docker save "$image" | gzip -1 > "$component-amd64.tar.gz"
-              continue
-            fi
-            echo "$component" >> "$RUNNER_TEMP/publish-images"
-            docker build --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" --platform linux/amd64 --provenance=false --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-              --label "org.opencontainers.image.version=${TAG#v}" -t "$image" -f "$file" .
-            docker save "$image" | gzip -1 > "$component-amd64.tar.gz"
-          done
           image=ghcr.io/${GITHUB_REPOSITORY,,}/panel:${TAG#v}
-          docker run --rm --network none -e DOMAIN=example.org "$image" sh -ec '
-            test -s /bundle/docker-compose.yml
-            caddy validate --config /etc/caddy/Caddyfile
-            python -c "from routing import iran; assert iran(\"iran-ip\") and iran(\"iran-sites\")"
-            mkdir /data
-            python /app.py &
-            for i in $(seq 1 20); do test -s /data/current.json && exit 0; sleep 1; done
-            exit 1'
-          sha256sum docker-compose.yml VERSION *-amd64.tar.gz > SHA256SUMS
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          if docker pull --platform linux/amd64 "$image"; then
+            test "$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")" = "$(git rev-parse HEAD)"
+          else
+            docker build --platform linux/amd64 --provenance=false \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
+              --label "org.opencontainers.image.version=${TAG#v}" -t "$image" .
+            echo "PUBLISH=yes" >> "$GITHUB_ENV"
+          fi
+          docker pull postgres:18-alpine
+          sh build/check-stack.sh "$image"
+          docker save "$image" postgres:18-alpine | gzip -1 > vanessa-amd64.tar.gz
+          sha256sum docker-compose.yml VERSION vanessa-amd64.tar.gz > SHA256SUMS
       - name: Publish GitHub Packages
-        if: env.TAG != ''
+        if: env.PUBLISH == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          while read -r component; do
-            remote=ghcr.io/${GITHUB_REPOSITORY,,}/$component:${TAG#v}
-            for attempt in 1 2 3 4; do
-              if docker push --platform linux/amd64 "$remote" </dev/null; then break; fi
-              test "$attempt" -lt 4 || exit 1
-              sleep $((attempt * 5))
-            done
-          done < "$RUNNER_TEMP/publish-images"
+          for attempt in 1 2 3 4; do
+            if docker push --platform linux/amd64 "$IMAGE"; then break; fi
+            test "$attempt" -lt 4 || exit 1
+            sleep $((attempt * 5))
+          done
       - name: Publish GitHub release
         if: env.TAG != ''
         env:

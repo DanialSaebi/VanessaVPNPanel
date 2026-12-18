@@ -1,9 +1,9 @@
-## VanessaVPNPanel v1.10.0
+## VanessaVPNPanel v1.11.0
 
-Compose installations now support the host command `vanessa` and web updates on systemd. The panel only uses the dedicated update socket.
+- One guided install, one application image for the panel, OpenVPN and HTTPS, plus PostgreSQL 18 Alpine.
+- Change the panel hostname and VPN host or IP independently. Previous panel hostnames continue serving subscriptions while DNS points here. Start with one inbound and manage up to eight independent TCP ports.
+- Convert VLESS links and Xray outbound JSON, inspect exit IP and country, and measure HTTPS latency and throughput.
+- Copy credentials on full subscriptions and see remaining time. Improved menu navigation and Add user hover.
+- The offline archive includes both images.
 
-Run once in the root-owned Compose directory with the official docker-compose.yml and .env. This also upgrades standalone v1.9.0 deployments. Existing VPN sessions may disconnect during the upgrade.
-
-```sh
-docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:1.10.0 cat /bundle/connect.sh | sh
-```
+Before upgrading, make a full ZIP with vanessa option 4. Update with option 2. VPN sessions disconnect during migration. The updater imports SQLite into PostgreSQL and keeps the original database. Restore a pre-upgrade ZIP to return to a SQLite release.

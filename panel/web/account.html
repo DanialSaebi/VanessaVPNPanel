@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="robots" content="noindex,nofollow" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <title>My VPN · VanessaVPN</title>
+  <link rel="stylesheet" href="/assets/account.css" />
+  <main>
+    <header>
+      <div class="brand">
+        <img alt="" src="/favicon.svg" width="36" /><span>Vanessa<em>VPN</em></span>
+      </div>
+      <div class="signal" id="live">Connecting</div>
+    </header>
+    <p id="message" role="status"></p>
+    <div id="account" hidden>
+      <section>
+        <svg
+          id="mesh"
+          viewBox="0 0 760 240"
+          preserveAspectRatio="none"
+          fill="none"
+          stroke="#52f2d6"
+          stroke-width=".8"
+          opacity=".27"
+          aria-hidden="true"
+        ></svg>
+        <div>
+          <small>OpenVPN account</small>
+          <h1 id="name"></h1>
+          <span id="status"></span>
+        </div>
+        <div class="gauges">
+          <div class="gauge" id="ring">
+            <div><span class="metric" id="rate"></span><small id="caption">Data used</small></div>
+          </div>
+          <div class="gauge" id="clock">
+            <div>
+              <span class="metric" id="timeRate"></span><small id="timeLabel">Time left</small>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div class="stats">
+        <div><small>Traffic used</small><b id="used"></b></div>
+        <div><small>Remaining</small><b id="left"></b></div>
+        <div><small>Data limit</small><b id="limit"></b></div>
+      </div>
+      <div class="split" id="access" hidden>
+        <article>
+          <h2>Sign-in details</h2>
+          <label for="username"><small>Username</small></label>
+          <div class="pair">
+            <input
+              autocomplete="off"
+              data-lpignore="true"
+              data-bwignore
+              data-1p-ignore
+              readonly
+              id="username"
+            /><button id="copyUser" aria-label="Copy username">Copy</button>
+          </div>
+          <label for="password"><small>Password</small></label>
+          <div class="pair">
+            <input
+              type="text"
+              autocomplete="off"
+              data-lpignore="true"
+              data-bwignore
+              data-1p-ignore
+              id="password"
+              readonly
+              placeholder="••••••••••"
+            /><button id="reveal">Show</button
+            ><button id="copyPassword" aria-label="Copy password">Copy</button>
+          </div>
+        </article>
+        <article>
+          <h2>OpenVPN profile</h2>
+          <label
+            ><small>Connection</small
+            ><select id="port"></select
+          ></label>
+          <a id="download" download
+            ><svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
+            ><span id="file"></span
+          ></a>
+        </article>
+      </div>
+      <article>
+        <h2>Subscription details</h2>
+        <div class="row"><small>Time left</small><b id="remaining"></b></div>
+        <div class="row"><small>Expires</small><b id="expiry"></b></div>
+        <div class="row"><small>Last connection</small><b id="last"></b></div>
+        <p>Times shown in Tehran time.</p>
+      </article>
+    </div>
+  </main>
+  <script src="/assets/account.js"></script>
+</html>

@@ -1,1 +1,18 @@
-[{"tag": "tun-tcp", "port": 12345, "protocol": "dokodemo-door", "settings": {"network": "tcp", "followRedirect": true}, "streamSettings": {"sockopt": {"tproxy": "tproxy"}}, "sniffing": {"enabled": true, "destOverride": ["http", "tls", "quic"]}}, {"tag": "tun-udp", "port": 12346, "protocol": "dokodemo-door", "settings": {"network": "udp", "followRedirect": true}, "streamSettings": {"sockopt": {"tproxy": "tproxy"}}, "sniffing": {"enabled": true, "destOverride": ["http", "tls", "quic"]}}]
+[
+  {
+    "tag": "tun-tcp",
+    "port": 12345,
+    "protocol": "dokodemo-door",
+    "settings": { "network": "tcp", "followRedirect": true },
+    "streamSettings": { "sockopt": { "tproxy": "tproxy" } },
+    "sniffing": { "enabled": true, "destOverride": ["http", "tls", "quic"] }
+  },
+  {
+    "tag": "tun-udp",
+    "port": 12346,
+    "protocol": "dokodemo-door",
+    "settings": { "network": "udp", "followRedirect": true },
+    "streamSettings": { "sockopt": { "tproxy": "tproxy" } },
+    "sniffing": { "enabled": true, "destOverride": ["http", "tls", "quic"] }
+  }
+]
