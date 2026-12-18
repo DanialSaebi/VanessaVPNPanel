@@ -8,6 +8,16 @@ if [ "${1:-}" = --install-command ]; then
     echo "Run as root to install the vanessa command." >&2
     exit 1
   fi
+  # Restores keep the revision stored inside the ZIP.
+  if [ -n "${2:-}" ]; then
+    revision=$(git -C "$2" rev-parse --verify HEAD 2>/dev/null || :)
+    if printf '%s\n' "$revision" | grep -Eq '^[0-9a-f]{40}$'; then
+      printf '%s\n' "$revision" >data/revision.tmp
+      mv data/revision.tmp data/revision
+    else
+      rm -f data/revision
+    fi
+  fi
   if [ -e "$dest" ] || [ -L "$dest" ]; then
     if [ -L "$dest" ] || [ ! -f "$dest" ] || [ "$(head -n 2 "$dest")" != "$(head -n 2 "$0")" ]; then
       echo "Keeping existing $dest. Use the online menu instead." >&2
@@ -58,6 +68,37 @@ if [ -t 1 ] && [ "${TERM:-}" != dumb ] && [ -z "${NO_COLOR:-}" ]; then
   reset=$(printf '\033[0m')
 fi
 
+latest_revision() {
+  if command -v git >/dev/null; then
+    GIT_TERMINAL_PROMPT=0 timeout 4 git ls-remote https://github.com/DanialSaebi/VanessaVPNPanel.git refs/heads/main 2>/dev/null |
+      awk '$2 == "refs/heads/main" {print $1}'
+  else
+    curl -fsS --max-time 4 https://api.github.com/repos/DanialSaebi/VanessaVPNPanel/commits/main 2>/dev/null |
+      sed -n 's/^ *"sha": *"\([0-9a-f]*\)",*$/\1/p' | head -n 1
+  fi
+}
+
+versions() {
+  if [ ! -f "$tmp/latest" ]; then
+    latest_revision | grep -Ex '[0-9a-f]{40}' >"$tmp/latest" || :
+  fi
+  latest=$(cat "$tmp/latest")
+  current=''
+  if [ -f "$root/data/revision" ]; then
+    current=$(grep -Ex '[0-9a-f]{40}' "$root/data/revision" || :)
+  fi
+  printf '  Installed   %s%.8s%s   GitHub   %s%.8s%s\n' "$teal" "${current:-unknown}" "$reset" "$teal" "${latest:-offline}" "$reset"
+  if [ -z "$latest" ]; then
+    printf '  %sUpdate check unavailable%s\n' "$amber" "$reset"
+  elif [ -z "$current" ]; then
+    printf '  %sVersion unknown · Choose 2 to update%s\n' "$amber" "$reset"
+  elif [ "$current" = "$latest" ]; then
+    printf '  %s✓ Up to date%s\n' "$green" "$reset"
+  else
+    printf '  %s↑ Update available · Choose 2%s\n' "$amber" "$reset"
+  fi
+}
+
 panel_url() {
   domain=$(sed -n 's/^DOMAIN=//p' "$root/.env")
   port=$(sed -n 's/^PANEL_PORT=//p' "$root/.env")
@@ -89,6 +130,7 @@ dashboard() {
   if [ ! -f "$root/compose.yaml" ] || [ ! -f "$root/.env" ]; then
     printf '  %sNot installed · Choose 1 to set up%s\n' "$amber" "$reset"
   else
+    versions
     panel_url
     if timeout 6 docker ps -a --filter label=com.docker.compose.project=vanessavpnpanel \
         --format '{{.Label "com.docker.compose.service"}} {{.State}}' >"$tmp/states" 2>/dev/null; then
@@ -101,12 +143,12 @@ dashboard() {
     fi
   fi
   printf '  %s──────────────────────────────────────%s\n' "$muted" "$reset"
-  printf '  %s1)%s Install         %s4)%s Backup\n' "$blue" "$reset" "$blue" "$reset"
-  printf '  %s2)%s Update          %s5)%s Restore\n' "$blue" "$reset" "$blue" "$reset"
-  printf '  %s3)%s Uninstall       %s6)%s Restart\n' "$red" "$reset" "$amber" "$reset"
-  printf '                     %s7)%s Live logs\n' "$teal" "$reset"
+  printf '  %s1)%s Install         %s5)%s Restore\n' "$blue" "$reset" "$blue" "$reset"
+  printf '  %s2)%s Update          %s6)%s Restart\n' "$blue" "$reset" "$amber" "$reset"
+  printf '  %s3)%s Uninstall       %s7)%s Live logs\n' "$red" "$reset" "$teal" "$reset"
+  printf '  %s4)%s Backup          %s8)%s Reset admin\n' "$blue" "$reset" "$amber" "$reset"
   printf '  %s0)%s Exit\n' "$muted" "$reset"
-  printf '\n  %sChoose [0-7]%s · Enter to refresh: ' "$teal" "$reset"
+  printf '\n  %sChoose [0-8]%s · Enter to refresh: ' "$teal" "$reset"
 }
 
 service_action() {
@@ -144,7 +186,16 @@ menu() {
     dashboard
     read -r choice || exit 0
     case "$choice" in
-      '') continue ;;
+      '') rm -f "$tmp/latest"; continue ;;
+      8)
+        if [ "$ready" != yes ]; then
+          echo "An installed panel and a running Docker daemon are required."
+        elif [ ! -f "$root/admin_auth.py" ]; then
+          echo "Choose 2 to update before resetting the administrator."
+        else
+          (cd "$root" && python3 -I admin_auth.py) || :
+        fi
+        continue ;;
       0) exit 0 ;;
       6|7) service_action; continue ;;
       1) script=get.sh ;;
@@ -160,7 +211,7 @@ menu() {
         python3 -I "$tmp/recovery.py" "$choice"
         if [ "$choice" = 5 ]; then sh "$tmp/menu.sh" --install-command; fi
         return ;;
-      *) echo "Choose a number from 0 to 7."; continue ;;
+      *) echo "Choose a number from 0 to 8."; continue ;;
     esac
     fetch "$script"
     sh "$tmp/$script"

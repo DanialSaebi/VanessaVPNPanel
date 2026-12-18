@@ -35,7 +35,12 @@ If curl is missing, run `sudo apt-get update && sudo apt-get install -y curl ca-
 | 5 · Restore | Select a ZIP by number or enter its absolute path. Type `RESTORE` to confirm. |
 | 6 · Restart | Confirm to restart the selected services. Restarting OpenVPN disconnects VPN sessions. |
 | 7 · Live logs | Show the last 50 lines per selected service and follow new entries. Press Ctrl+C to return. |
+| 8 · Reset admin | Set a new administrator username and password from the server terminal. |
 | 0 · Exit | Close the menu. |
+
+**Version check** compares the installed commit with GitHub’s `main` branch. Press Enter to check again. If GitHub is unreachable, the menu stays usable. For older installations showing `unknown`, run option **2** once to record the installed version.
+
+**Admin reset** requires root or sudo access to the server. Choose **8**, type `RESET`, enter a new username (Enter selects `admin`) and type the new password twice. Use 1–32 letters, digits, dots, underscores or hyphens for the username and 14–128 characters for the password. Input is hidden for passwords. Only the panel restarts. All admin sessions end and VPN accounts stay unchanged.
 
 ### First installation
 

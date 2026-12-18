@@ -1740,7 +1740,7 @@
         <nav id="pages" aria-label="Main"></nav>
         <div class="account row">
           <span class="avatar" data-icon="person"></span>
-          <div class="grow">Admin<small>Administrator</small></div>
+          <div class="grow" style="overflow-wrap:anywhere"><span id="adminName">Admin</span><small>Administrator</small></div>
           <button
             onclick="logout(this)"
             class="flat"
@@ -2371,6 +2371,7 @@
           if (!res.ok) throw Error();
           const prior = state;
           state = await res.json();
+          $("adminName").textContent = state.adminName || "admin";
           $("wizard").hidden = !state.setup;
           if (state.setup) {
             $("login").hidden = $("main").hidden = $("boot").hidden = true;

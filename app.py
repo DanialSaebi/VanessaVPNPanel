@@ -3,7 +3,8 @@ from zoneinfo import ZoneInfo
 from routing import settings,compile_policy,check
 from cryptography.fernet import Fernet, InvalidToken
 import logging,sys
-import os,json,time,sqlite3,secrets,hashlib,hmac,threading,socket,re,subprocess
+import admin_auth
+import os,json,time,sqlite3,secrets,hashlib,threading,socket,re,subprocess
 from pathlib import Path
 
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
@@ -32,13 +33,11 @@ def write(name,value):
     p=Path(name+'.tmp')
     p.write_text(value)
     p.replace(name)
-def digest(p):
-    return hashlib.scrypt(p.encode(),salt=Path('salt').read_bytes(),n=32768,r=8,p=1,maxmem=67108864).hex()
 if not Path('admin').exists():
     write('salt',secrets.token_hex(24))
     pw=secrets.token_urlsafe(20)
     write('initial',pw)
-    write('admin',digest(pw))
+    write('admin',admin_auth.record(pw, 'admin'))
 def sql(query,*args):
     db=sqlite3.connect('users.db')
     db.row_factory=sqlite3.Row
@@ -104,7 +103,7 @@ def finish_setup(data):
     check(Path('setup').exists())
     password=data['password']
     check(14<=len(password)<=128)
-    new_hash=digest(password)
+    new_hash=admin_auth.record(password, admin_auth.credentials()[0])
     cfg=settings()
     cfg['outbounds']=[dict(tag='default',link=data['link'].strip())]
     cfg['dns']=data['dns'].strip() or '1.1.1.1,8.8.8.8'
@@ -190,8 +189,8 @@ def change(d):
         write('panel_path','/'+path if path else '')
         return
     if op=='admin':
-        check(hmac.compare_digest(digest(d['old']),Path('admin').read_text()) and 14<=len(d['password'])<=128)
-        write('admin',digest(d['password']))
+        check(admin_auth.verify(d['old'], admin_auth.credentials()[0]) and 14<=len(d['password'])<=128)
+        write('admin',admin_auth.record(d['password'], admin_auth.credentials()[0]))
         Path('initial').unlink(missing_ok=True)
         sessions.clear()
         return
@@ -336,7 +335,7 @@ class Handler(BaseHTTPRequestHandler):
         cfg=settings()
         cfg['revision']=str(Path('settings').stat().st_mtime_ns)
         del cfg['outbounds'],cfg['rules'],cfg['groups']
-        self.send(dict(**cfg,setup=Path('setup').exists(),vpnBase=vpn_base,path=panel_path()+"/",now=int(time.time()),domain=domain,users=users,up=healthy,initial=Path('initial').exists()))
+        self.send(dict(**cfg,adminName=admin_auth.credentials()[0],setup=Path('setup').exists(),vpnBase=vpn_base,path=panel_path()+"/",now=int(time.time()),domain=domain,users=users,up=healthy,initial=Path('initial').exists()))
     def do_POST(self):
         if not self.route():return
         if self.headers.get('Origin')!=origin or self.headers.get('Content-Type')!='application/json':return self.send({},403)
@@ -352,7 +351,7 @@ class Handler(BaseHTTPRequestHandler):
                         if attempts[key][-1]<now-300:del attempts[key]
                     tries=attempts[ip]=[t for t in attempts.get(ip,[]) if t>now-300]
                     if len(tries)>=6:return self.send({},429)
-                    if not hmac.compare_digest(digest(d['password']),Path('admin').read_text()) or d['name']!='admin':
+                    if not admin_auth.verify(d['password'], d['name']):
                         tries.append(now)
                         log.warning("Admin sign-in rejected" if len(tries)<6 else "Admin sign-in rate limit reached")
                         return self.send({},401)

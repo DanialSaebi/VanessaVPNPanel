@@ -15,12 +15,12 @@ cp -r "$src/files" "$src/Dockerfile" "$src/Panel" "$src/build.sh" "$src/packages
 sh "$stage/build.sh"
 backup=$(mktemp -d "$HOME/vanessa-backup.XXXXXXXX")
 echo "Backup: $backup"
-files="Panel Dockerfile Caddyfile requirements.txt packages.sh bootstrap.sh build.sh app.py routing.py index.html account.html logs.py edge.sh compose.yaml export.sh archive.py start.sh menu.sh"
+files="Panel Dockerfile Caddyfile requirements.txt packages.sh bootstrap.sh build.sh app.py admin_auth.py routing.py index.html account.html logs.py edge.sh compose.yaml export.sh archive.py start.sh menu.sh"
 for file in $files files; do
   if [ -e "$file" ]; then cp -a "$file" "$backup/"; fi
 done
 cp -p .env data/settings "$backup/"
-for file in panel_path subscription.key admin salt setup; do
+for file in panel_path subscription.key admin salt setup revision; do
   if [ -f "data/$file" ]; then cp -p "data/$file" "$backup/"; fi
 done
 python3 - "$backup" <<'PY'
@@ -40,4 +40,4 @@ done
 docker compose config -q
 docker compose up -d --force-recreate --no-build --pull never
 docker compose ps
-sh menu.sh --install-command
+sh menu.sh --install-command "$src"
