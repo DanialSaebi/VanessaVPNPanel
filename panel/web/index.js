@@ -808,6 +808,11 @@ function show(op, title, fields, submit = "Save changes") {
   $(full ? "editor" : "form").onsubmit = async (e) => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(e.target));
+    if (op === "admin" && d.password !== d.repeat) {
+      $("err").textContent = "New passwords do not match.";
+      e.target.elements.repeat.focus();
+      return;
+    }
     if (["add", "edit"].includes(op)) d.ports = new FormData(e.target).getAll("ports");
     if (d.mode === "fixed") d.expiry = fixedExpiry();
     try {
@@ -953,7 +958,7 @@ function admin() {
   show(
     "admin",
     "Admin password",
-    '<label>Current password<input type="text" data-masked name="old" autocomplete="off" required></label><label>New password<input type="text" data-masked name="password" minlength="14" maxlength="128" autocomplete="off" required></label><small>Use at least 14 characters. Saving signs out all admin sessions.</small>',
+    '<label>Current password<input type="text" data-masked name="old" autocomplete="off" required></label><label>New password<input type="text" data-masked name="password" minlength="14" maxlength="128" autocomplete="off" required></label><label>Confirm new password<input type="text" data-masked name="repeat" minlength="14" maxlength="128" autocomplete="off" required></label><small>Use at least 14 characters. Saving signs out all admin sessions.</small>',
   );
 }
 refresh();

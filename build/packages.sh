@@ -13,12 +13,8 @@ apk_install() {
   done
   return 1
 }
-if [ "$1" = panel ]; then
-  apk_install openssl
-  for index in https://pypi.org/simple https://mirror-pypi.runflare.com/simple https://mirrors.aliyun.com/pypi/simple; do
-    if python -m pip install --retries 2 --timeout 15 --disable-pip-version-check --no-cache-dir \
-      --index-url "$index" --only-binary=:all: --require-hashes -r /tmp/requirements.txt; then exit 0; fi
-  done
-  exit 1
+if [ "$1" = compiler ]; then
+  apk_install g++ libpq-dev openssl-dev
+else
+  apk_install openvpn iptables iproute2 bash gawk libpq openssl curl tzdata zip unzip
 fi
-apk_install openvpn iptables iproute2 bash gawk postgresql18-client openssl

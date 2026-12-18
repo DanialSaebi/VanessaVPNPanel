@@ -2,89 +2,123 @@
 set -eu
 umask 077
 src=$(cd "$(dirname "$0")" && pwd)
-sh "$src/bootstrap.sh"
 cd "${1:-/opt/VanessaVPNPanel}"
-{ test -f data/users.db || test -f data/postgres.ready; } && test -f data/settings && test -f .env || {
-  echo "Expected an initialized gateway directory" >&2
-  exit 1
-}
-test "$src" != "$PWD" || {
-  echo "Run from a separate checkout." >&2
-  exit 1
-}
+test "$src" != "$PWD"
+test -s .env && test -s data/settings && test -f docker-compose.yml || exit 1
+test -f data/users.db || test -f data/postgres.ready || exit 1
+sh "$src/bootstrap.sh"
 sh "$src/build.sh"
 backup=$(mktemp -d "$HOME/vanessa-backup.XXXXXXXX")
 echo "Backup: $backup"
-files="domains.py listeners.py docker-compose.yml VERSION admin_auth.py releases.py install.py install.sh menu.sh bootstrap.sh build.sh start.sh export.sh archive.py recovery.py remove.sh setup-updates.sh up.sh update.sh update-worker.py"
-for file in $files compose.yaml; do
+files="network.mjs manage.mjs control.mjs compose-hashes docker-compose.yml VERSION install.sh menu.sh bootstrap.sh build.sh start.sh archive.sh export.sh recovery.sh remove.sh setup-updates.sh up.sh update.sh"
+for file in $files; do
+  test -s "$src/$file"
   if [ -f "$file" ]; then cp -p "$file" "$backup/"; fi
 done
 cp -p .env data/settings "$backup/"
 for file in panel_path subscription.key admin salt setup revision; do
   if [ -f "data/$file" ]; then cp -p "data/$file" "$backup/"; fi
 done
+candidate=$(mktemp -d)
+project=vanessapreview$$
+phase=prepare
+probe=''
 migration=no
-if [ -f data/postgres.ready ]; then
-  docker compose exec -T panel python -m panel.infrastructure.database snapshot >"$backup/users.db"
-  test -s "$backup/users.db"
-else
-  test ! -e postgres || {
-    echo "Existing PostgreSQL directory. Check migration state."
-    exit 1
-  }
-  migration=yes
-  trap 'docker compose up -d --no-build --pull never' EXIT
-  docker compose stop openvpn panel
-  python3 - "$backup" <<'PY'
-import sqlite3,sys
-with sqlite3.connect("file:data/users.db?mode=ro",uri=True) as db,sqlite3.connect(sys.argv[1]+"/users.db") as out:
-    db.backup(out)
-    if out.execute("pragma integrity_check").fetchall() != [("ok",)]:
-        raise SystemExit("Database backup failed integrity check")
-    if not out.execute("select 1 from sqlite_master where type='table' and name='users'").fetchone():
-        raise SystemExit("Missing users table in database backup")
-PY
-fi
-rollback() {
-  trap - EXIT
-  echo "Update failed. Restoring previous application files from $backup." >&2
-  if [ "$migration" = yes ] && [ -d postgres ]; then
-    docker compose down
-    mv postgres "$backup/postgres-failed"
-    rm -f data/postgres.ready
-  fi
-  for file in $files compose.yaml; do
-    if [ -f "$backup/$file" ]; then
-      cp -p "$backup/$file" "$file.new"
-      mv "$file.new" "$file"
-    else
-      rm -f -- "$file"
+preview() { docker compose -p "$project" -f "$candidate/docker-compose.yml" "$@"; }
+recover() {
+  result=$?
+  trap - EXIT INT TERM HUP
+  set +e
+  if [ "$phase" != prepare ]; then
+    echo "Update failed. Restoring previous release." >&2
+    if [ "$migration" = yes ] && [ -d postgres ]; then
+      docker compose down
+      mv postgres "$backup/postgres-failed"
+      rm -f data/postgres.ready
     fi
-  done
-  if [ -f setup-updates.sh ]; then sh setup-updates.sh; fi
-  docker compose up -d --force-recreate --no-build --pull never
-}
-if [ -f compose.yaml ]; then grep -qx 'name: vanessavpnpanel' compose.yaml || exit 1; fi
-trap rollback EXIT
-if [ -f compose.yaml ]; then rm compose.yaml; fi
-for file in $files; do
-  install -m 600 "$src/$file" "$file.new"
-  mv "$file.new" "$file"
-done
-python3 -I listeners.py
-sh setup-updates.sh
-docker compose config -q
-docker compose up -d --force-recreate --wait --wait-timeout 120 --no-build --pull never
-docker compose ps
-for attempt in $(seq 1 30); do
-  if docker compose exec -T panel python -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8080/favicon.svg", timeout=2)' 2>/dev/null; then
-    trap - EXIT
-    break
+    for file in $files; do
+      if [ -f "$backup/$file" ]; then
+        cp -p "$backup/$file" "$file.new" && mv "$file.new" "$file"
+      else
+        rm -f -- "$file"
+      fi
+    done
+    # Restart old services even when the new manager did not register.
+    if [ "$phase" = manager ]; then
+      sh setup-updates.sh
+      sh menu.sh --install-command
+    fi
+    docker compose up -d --wait --wait-timeout 120 --no-build --pull never || echo "Rollback needs attention: $backup" >&2
   fi
-  [ "$attempt" -lt 30 ] || {
-    echo "Panel health check failed." >&2
+  if [ -n "$probe" ]; then docker rm -f "$probe" >/dev/null 2>&1; fi
+  if [ -f "$candidate/docker-compose.yml" ]; then preview down -v >/dev/null 2>&1; fi
+  rm -r -- "$candidate"
+  exit "$result"
+}
+trap recover EXIT
+trap 'exit 1' INT TERM HUP
+cp .env "$candidate/.env"
+cp "$src/docker-compose.yml" "$candidate/next.yml"
+node "$src/control.mjs" render "$candidate/next.yml"
+docker compose --env-file .env -f "$candidate/next.yml" config -q
+image=ghcr.io/danialsaebi/vanessavpnpanel/panel:$(cat "$src/VERSION")
+docker run --rm --network none --env-file .env "$image" sh -ec '
+  caddy validate --config /etc/caddy/Caddyfile
+  openvpn --version >/dev/null
+  test -x /opt/vpn
+  xray version >/dev/null'
+if [ -f data/postgres.ready ]; then
+  # Read the live database through the current socket without upgrading its schema.
+  docker run --rm --network none --volumes-from "$(docker compose ps -q panel):ro" "$image" node --disable-warning=ExperimentalWarning /panel/main.mjs snapshot >"$backup/users.db"
+else
+  test ! -e postgres
+  migration=yes
+  sqlite3 -readonly data/users.db ".backup '$backup/users.db'"
+fi
+test "$(sqlite3 -readonly "$backup/users.db" 'pragma integrity_check')" = ok
+mkdir "$candidate/data"
+for f in settings admin salt subscription.key users.db; do
+  if [ -f "$backup/$f" ]; then cp "$backup/$f" "$candidate/data/"; fi
+done
+# Separate PostgreSQL cluster, socket and data. No public ports or host worker.
+sed -e '/container_name:/d' -e '/^  edge:/,/^  panel:/{ /^  panel:/!d; }' -e '/^  openvpn:/,$d' -e 's|,"/var/lib/vanessa-updates:/var/lib/vanessa-updates:ro"||' "$candidate/next.yml" >"$candidate/docker-compose.yml"
+sed -i 's|\./postgres:/var/lib/postgresql|preview-db:/var/lib/postgresql|; /^  pg-socket:$/a\  preview-db:' "$candidate/docker-compose.yml"
+preview up -d --wait --wait-timeout 90 --pull never panel
+preview exec -T panel node --disable-warning=ExperimentalWarning /panel/main.mjs preflight
+# Exercise the gateway against a disposable copy with no public network or ports.
+probe=$(docker run -d --network none --tmpfs /data/pki:mode=0700 --device /dev/net/tun --cap-add NET_ADMIN \
+  --volumes-from "$(preview ps -q panel)" --entrypoint /opt/entrypoint.sh "$image")
+for attempt in $(seq 1 45); do
+  if docker exec "$probe" /opt/vpn health >/dev/null 2>&1; then break; fi
+  test "$attempt" -lt 45 || {
+    echo "VPN preflight failed. Current services unchanged."
     exit 1
   }
   sleep 1
 done
+docker stop -t 12 "$probe" >/dev/null
+docker rm "$probe" >/dev/null
+probe=''
+preview down -v
+cmp -s "$backup/settings" data/settings || {
+  echo "Settings changed. Retry update."
+  exit 1
+}
+for file in $files; do
+  source="$src/$file"
+  if [ "$file" = docker-compose.yml ]; then source="$candidate/next.yml"; fi
+  install -m 600 "$source" "$file.new"
+done
+phase=switch
+if [ "$migration" = yes ]; then docker compose stop openvpn panel; fi
+for file in $files; do mv "$file.new" "$file"; done
+# Keep existing containers running until their replacement is needed.
+docker compose up -d --wait --wait-timeout 120 --no-build --pull never panel
+docker compose up -d --wait --wait-timeout 100 --no-build --pull never edge
+docker compose exec -T edge curl -fsS --retry 8 --retry-delay 1 --retry-connrefused --max-time 3 http://127.0.0.1:2019/config/apps/http/servers/ >/dev/null
+docker compose up -d --wait --wait-timeout 120 --no-build --pull never openvpn
+phase=manager
+sh setup-updates.sh
 sh menu.sh --install-command
+phase=prepare
+docker compose ps

@@ -12,6 +12,9 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -32,8 +35,9 @@ jobs:
       - name: Validate version and test
         if: env.TAG != ''
         run: |
-          python3 build/prepare_images.py
-          python3 -m unittest -q
+          sh build/prepare-images.sh
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
           DOMAIN=example.org docker compose config -q
       - name: Build Linux amd64 images
         if: env.TAG != ''

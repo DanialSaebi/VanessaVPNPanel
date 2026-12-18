@@ -236,22 +236,21 @@ install_docker() {
 }
 
 ready() {
-  command -v curl >/dev/null && command -v python3 >/dev/null &&
-    python3 -c 'import sqlite3, sys; sys.exit(sys.version_info < (3,9))' 2>/dev/null
+  command -v curl >/dev/null && command -v unzip >/dev/null && command -v zip >/dev/null && command -v sqlite3 >/dev/null && command -v node >/dev/null && node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 18 ? 1 : 0)'
 }
 bootstrap() {
   if ! ready; then
-    [ "$(id -u)" = 0 ] || { echo "Run as root to install Python 3 and curl." >&2; exit 1; }
+    [ "$(id -u)" = 0 ] || { echo "Run as root to install server tools." >&2; exit 1; }
     if command -v apt-get >/dev/null; then
-      apt_install python3 curl ca-certificates
+      apt_install nodejs zip unzip sqlite3 curl ca-certificates
     elif command -v dnf >/dev/null; then
-      dnf -y --setopt=retries=3 install python3 curl ca-certificates
+      dnf -y --setopt=retries=3 install nodejs zip unzip sqlite3 curl ca-certificates
     elif command -v apk >/dev/null; then
-      apk add --no-cache python3 curl ca-certificates
+      apk add --no-cache nodejs zip unzip sqlite3 curl ca-certificates
     else
-      echo "Install Python 3.9+ and curl." >&2; exit 1
+      echo "Install Node.js 18+, zip, unzip, sqlite3 and curl." >&2; exit 1
     fi
-    ready || { echo "Python 3.9+ with sqlite3 and curl required." >&2; exit 1; }
+    ready || { echo "Node.js 18+, zip, unzip, sqlite3 and curl required." >&2; exit 1; }
   fi
   if [ "${1:-}" = install ] && [ "$(id -u)" = 0 ] && command -v apt-get >/dev/null; then
     if [ ! -c /dev/net/tun ]; then
@@ -278,8 +277,8 @@ select_version() {
   version=${1#v}
   case "$version" in ''|*[!0-9.]*) echo "Invalid version." >&2; return 1 ;; esac
   printf '%s\n' "$version" | grep -Exq '(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})' || return 1
-  if [ "$(printf '%s\n' 1.9.0 "$version" | sort -V | head -1)" != 1.9.0 ]; then
-    echo "Self-contained images require v1.9.0 or later. Use an earlier backup to restore older versions." >&2
+  if [ "$(printf '%s\n' 2.0.0 "$version" | sort -V | head -1)" != 2.0.0 ]; then
+    echo "Self-contained images require v2.0.0 or later. Use an earlier backup to restore older versions." >&2
     return 1
   fi
 }
@@ -291,10 +290,6 @@ bundle() {
     requested=$1
   fi
   select_version "$requested"
-  if [ -f "$root/data/postgres.ready" ] && [ "$(printf '%s\n' 1.11.0 "$version" | sort -V | head -1)" != 1.11.0 ]; then
-    echo "PostgreSQL requires v1.11.0 or later. Restore an older backup to downgrade." >&2
-    return 1
-  fi
   image=ghcr.io/danialsaebi/vanessavpnpanel/panel:$version
   docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"
   cid=$(docker create "$image")
@@ -318,13 +313,7 @@ deploy() {
   bootstrap install
   bundle "${2:-}"
   if [ "$mode" = install ]; then
-    if [ -f "$tmp/listeners.py" ]; then
-      python3 "$tmp/install.py" "$root" </dev/tty
-    else
-      mkdir -p "$root"
-      cp -a "$tmp/." "$root/"
-      sh "$root/install.sh" </dev/tty
-    fi
+    node "$tmp/manage.mjs" install "$root" </dev/tty
   else
     sh "$tmp/update.sh" "$root" </dev/null
   fi
@@ -339,15 +328,15 @@ action() {
       8)
         if [ "$ready" != yes ]; then
           echo "An installed panel and a running Docker daemon are required."
-        elif [ ! -f "$root/admin_auth.py" ]; then
+        elif [ ! -f "$root/manage.mjs" ]; then
           echo "Choose 2 to update before resetting the administrator."
         else
-          (cd "$root" && python3 -I admin_auth.py) || :
+          (cd "$root" && flock -n . node manage.mjs reset) || :
         fi
         return ;;
       9)
         echo "Releases: https://github.com/DanialSaebi/VanessaVPNPanel/releases"
-        printf '  Version (e.g. 1.12.1, Enter to cancel): '
+        printf '  Version (e.g. 2.0.0, Enter to cancel): '
         read -r selected || exit 0
         [ -n "$selected" ] || return
         mode=install
@@ -365,7 +354,7 @@ action() {
       2) deploy update; return ;;
       3|4|5)
         tools=$root
-        if [ ! -f "$tools/recovery.py" ] || [ ! -f "$tools/remove.sh" ]; then
+        if [ ! -f "$tools/recovery.sh" ] || [ ! -f "$tools/remove.sh" ]; then
           bootstrap install
           bundle
           tools=$tmp
@@ -373,7 +362,7 @@ action() {
         if [ "$choice" = 3 ]; then
           sh "$tools/remove.sh"
         else
-          python3 -I "$tools/recovery.py" "$choice"
+          sh "$tools/recovery.sh" "$choice"
           if [ "$choice" = 5 ]; then sh "$root/menu.sh" --install-command; fi
         fi
         return ;;
@@ -400,7 +389,7 @@ case "${1:-}" in
     bootstrap install
     bundle "$2"
     cd "$origin"
-    python3 -I "$tmp/connect.py" ;;
+    flock -n . node "$tmp/manage.mjs" connect ;;
   --install|--update)
     mode=${1#--}
     shift

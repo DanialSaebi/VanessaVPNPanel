@@ -35,7 +35,7 @@ services:
   edge:
     <<: *default
     container_name: VanessaVPNPanel-edge
-    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.12.1
+    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:2.0.0
     entrypoint: ["/bin/sh", "/edge.sh"]
     environment:
       DOMAIN: ${DOMAIN:?Set DOMAIN}
@@ -49,13 +49,13 @@ services:
     depends_on:
       database: {condition: service_healthy}
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/favicon.svg', timeout=2)"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "2", "http://127.0.0.1:8080/health"]
       interval: 3s
       timeout: 4s
       retries: 30
     <<: *default
     container_name: VanessaVPNPanel-panel
-    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.12.1
+    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:2.0.0
     environment:
       TZ: Asia/Tehran
       PANEL_PORT: ${PANEL_PORT:-9443}
@@ -68,7 +68,12 @@ services:
       panel: {condition: service_healthy}
     <<: *default
     container_name: VanessaVPNPanel-vpn
-    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.12.1
+    healthcheck:
+      test: ["CMD", "/opt/vpn", "health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:2.0.0
     entrypoint: ["/opt/entrypoint.sh"]
     environment:
       TZ: "IRST-3:30"

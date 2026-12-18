@@ -5,7 +5,6 @@ data/*
 images.tar
 xray
 *.zip
-__pycache__/
 .env.*
 !.env.example
 *.ovpn
@@ -30,3 +29,6 @@ __pycache__/
 *.p12
 *.pfx
 /postgres/
+node_modules/
+*.vvp
+__pycache__/

@@ -73,13 +73,13 @@ async function shareUser(user, copyOnly = false, action = "read", access = false
 
 function backups() {
   const editor = $("editor");
-  editor.innerHTML = `<section class="card sheet"><div class="intro"><h2>Encrypted backup</h2>
+  editor.innerHTML = `<section class="card sheet"><div class="intro"><h2>Panel backup</h2>
  <p>Users, usage, subscriptions and routing settings. For certificates, admin access and Docker images, use the full backup in vanessa.</p></div>
  <div class="fields">
- <label>Backup passphrase<input data-masked type="text" id="phrase" minlength="14" maxlength="256" required autocomplete="off"></label>
- <small>Use at least 14 characters. Keep this passphrase separately. It cannot be recovered.</small>
+ <label hidden id="legacyPhrase">Passphrase for this older backup<input data-masked type="text" id="phrase" maxlength="256" autocomplete="off"></label>
+ <small>Keep this file private. It contains account credentials, subscription links and network settings in an unencrypted archive.</small>
  <div class="backupGrid">
- <div><i class="noticeMark">${icon("download")}</i><h2>Download</h2><p>Create a compact, encrypted copy of the current data.</p>
+ <div><i class="noticeMark">${icon("download")}</i><h2>Download</h2><p>Create a compressed copy of the current data.</p>
  <button class="primary" type="submit" id="exportFile">Download backup</button></div>
  <div><i class="noticeMark">${icon("archive")}</i><h2>Restore</h2><p>Disconnect users first. Inbound IDs must match. Server domains and public ports stay unchanged.</p>
  <input aria-label="Select backup" id="restoreFile" type="file" accept=".vvp"><button id="importFile" type="submit" disabled>Restore backup</button></div>
@@ -90,7 +90,18 @@ function backups() {
     load = $("importFile"),
     result = $("backupResult"),
     phrase = $("phrase");
-  file.onchange = () => (load.disabled = !file.files.length);
+  file.onchange = async () => {
+    const selected = file.files[0];
+    load.disabled = true;
+    phrase.value = "";
+    $("legacyPhrase").hidden = true;
+    if (!selected) return;
+    const legacy = (await selected.slice(0, 9).text()) === "VANESSA01";
+    if (file.isConnected && file.files[0] === selected) {
+      $("legacyPhrase").hidden = !legacy;
+      load.disabled = false;
+    }
+  };
   editor.onsubmit = async (e) => {
     e.preventDefault();
     const restore = e.submitter === load;
@@ -122,7 +133,7 @@ function backups() {
       const response = await fetch(restore ? "restore" : "backup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ archive, phrase: phrase.value }),
+        body: JSON.stringify({ archive, phrase: restore ? phrase.value : undefined }),
       });
       if (response.status === 409)
         return (result.textContent = "Disconnect all VPN users before restoring.");
@@ -131,6 +142,7 @@ function backups() {
       if (restore) {
         result.textContent = "Restored " + data.count + " users and network settings.";
         file.value = "";
+        $("legacyPhrase").hidden = true;
         await refresh();
       } else {
         const link = document.createElement("a");
@@ -145,7 +157,7 @@ function backups() {
       phrase.value = "";
     } catch {
       result.textContent = restore
-        ? "Restore failed. Check the passphrase, file and inbound IDs."
+        ? "Restore failed. Check the backup file and inbound IDs. Older files require the original passphrase."
         : "Backup failed. Check your session and try again.";
     } finally {
       save.disabled = file.disabled = phrase.disabled = false;

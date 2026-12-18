@@ -8,7 +8,7 @@ if [ "$(pwd -P)" != "$root" ] || [ ! -d /run/systemd/system ]; then
   exit 0
 fi
 install -d -m 755 /usr/local/lib/vanessa
-install -m 600 domains.py listeners.py menu.sh releases.py update-worker.py /usr/local/lib/vanessa/
+install -m 600 network.mjs menu.sh control.mjs /usr/local/lib/vanessa/
 install -d -m 700 /var/lib/vanessa-updates
 if [ "$root" = /opt/VanessaVPNPanel ]; then
   rm -f /var/lib/vanessa-updates/custom-path
@@ -35,7 +35,7 @@ Description=Install a VanessaVPNPanel release
 
 [Service]
 WorkingDirectory=/
-ExecStart=/usr/bin/python3 -IB /usr/local/lib/vanessa/update-worker.py
+ExecStart=/usr/bin/node /usr/local/lib/vanessa/control.mjs
 StandardInput=socket
 StandardOutput=journal
 StandardError=journal

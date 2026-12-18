@@ -7,35 +7,45 @@ stage=$(mktemp -d)
 cp docker-compose.yml "$stage/"
 cd "$stage"
 trap 'docker compose down -v' EXIT
-mkdir data
-python3 - <<'PY'
-import sqlite3
-with sqlite3.connect("data/users.db") as db:
-    db.execute("create table users(username text, pass text,vol_used integer,ports text)")
-    db.execute("insert into users values (?,?,?,?)",("sample","placeholder",9000000000,"8443"))
-PY
+mkdir data tls
+node --input-type=module <<'JS'
+import {DatabaseSync} from "node:sqlite"
+const db=new DatabaseSync("data/users.db")
+db.exec("create table users(username text, pass text,vol_used integer,ports text);insert into users values('sample','placeholder',9000000000,'8443')")
+db.close()
+JS
 docker compose up -d --wait --wait-timeout 90 --pull never panel
 test "$(docker compose ps --format '{{.Name}}' database)" = "VanessaVPNPanel-database"
-docker compose exec -T panel python -m panel.infrastructure.database snapshot >snapshot.db
-python3 - <<'PY'
-import sqlite3
-with sqlite3.connect("snapshot.db") as db:
-    assert db.execute("select username,vol_used,ports from users").fetchall()==[("sample",9000000000,"8443")]
-PY
-docker cp "$(docker compose ps -q panel):/bundle/export.sh" .
-docker cp "$(docker compose ps -q panel):/bundle/archive.py" .
-archive=$(sh export.sh)
-python3 - "$archive" <<'PYTHON'
-import sys, zipfile
-with zipfile.ZipFile(sys.argv[1]) as backup:
-    assert {"data/users.db", "images.tar", "docker-compose.yml"} <= set(backup.namelist())
-    assert "data/postgres.ready" not in backup.namelist()
-    assert not any(name.startswith("postgres/") for name in backup.namelist())
-PYTHON
-docker run --rm --network none -e DOMAIN "$image" sh -ec '
-  test -s /bundle/docker-compose.yml
-  test -x /opt/entrypoint.sh
-  openvpn --version
-  xray version
+docker compose exec -T panel node /panel/main.mjs snapshot >snapshot.db
+node --input-type=module <<'JS'
+import {DatabaseSync} from "node:sqlite"
+import assert from "node:assert/strict"
+const db=new DatabaseSync("snapshot.db")
+assert.equal(db.prepare("select vol_used from users where username='sample' and ports='8443'").get().vol_used,9000000000)
+JS
+docker compose exec -T panel sh -ec '
+  test -s /bundle/docker-compose.yml && test -x /opt/entrypoint.sh
+  ! command -v python3
+  test -x /opt/vpn
+  openvpn --version >/dev/null
+  xray version >/dev/null
   caddy validate --config /etc/caddy/Caddyfile
-  python -c "from panel.domain.routing import iran; assert iran(\"iran-ip\") and iran(\"iran-sites\")"'
+  node --input-type=module -e "import {iran} from \"/panel/domain/routing.mjs\";iran(\"iran-ip\");iran(\"iran-sites\");"'
+docker compose exec -T panel sh -ec '
+  printf "test-user\nrandom-test-password\n" >/tmp/auth
+  hash=$(echo random-test-password | openssl passwd -6 -stdin)
+  node --input-type=module - "$hash" <<\JS
+import {query,pool} from "/panel/infrastructure/database.mjs"
+await query("insert into users(username,pass) values($1,$2)",["test-user",process.argv[2]])
+await pool.end()
+JS
+  /opt/vpn auth /tmp/auth
+  if VPN_PORT=8444 /opt/vpn auth /tmp/auth; then exit 1;fi
+  username=test-user /opt/vpn connect
+  username=test-user bytes_sent=4000000000 bytes_received=50 /opt/vpn disconnect'
+docker compose exec -T database psql -U root -d vanessa -Atc "select vol_used from users where username='test-user'" | grep -qx 4000000050
+docker cp "$(docker compose ps -q panel):/bundle/export.sh" .
+archive=$(sh export.sh)
+unzip -Z1 "$archive" >entries
+for entry in data/users.db images.tar docker-compose.yml; do grep -qx "$entry" entries; done
+if grep -Eq '^postgres/|^data/postgres.ready$' entries; then exit 1; fi

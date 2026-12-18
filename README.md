@@ -39,16 +39,14 @@ Run `vanessa` to open the menu. Cancelling an operation returns to the menu.
 
 ## Updates and migration
 
-If you already run **1.11.0**, use option **2** to get the ZIP fix before creating a new full backup. The update takes a database snapshot first.
+Before upgrading, run `vanessa` and choose **4** for a full ZIP. Store it privately. Choose **2** or **Administration → Updates** to upgrade. The installer tests a copy of the database, panel and VPN before switching. A failed preflight leaves the running services alone. The final switch can interrupt connections briefly. If startup fails, the installer tries to restore the previous release.
 
-Make a full backup with **4** before upgrading. Keep the unencrypted ZIP private. Choose **2** or **Administration → Updates** to upgrade. VPN sessions disconnect during the update.
-
-Version 1.11.0 imports users, usage, memberships and subscriptions from SQLite into PostgreSQL 18 Alpine. The original database stays on disk. New ZIPs include a portable snapshot of the account table and the images. Restore trusted ZIPs with **5**. To return to SQLite, restore a pre-upgrade backup.
+Version 2 imports existing SQLite accounts into PostgreSQL 18 Alpine when needed. The version selector supports 2.0.0 and later. To return to 1.x, restore a trusted full ZIP from before the upgrade with **5**.
 
 If you previously ran the official 1.9 or 1.10 Compose file without the menu, run this once from the dedicated root-owned installation directory. Running `docker compose up -d` alone does not register host tools.
 
 ```sh
-docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:1.12.1 cat /bundle/connect.sh | sh
+docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:2.0.0 cat /bundle/connect.sh | sh
 ```
 
 ## Panel settings
@@ -59,7 +57,8 @@ docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:1.12.1 cat /bundle/con
 - **Outbounds** converts VLESS links and individual Xray outbound JSON. Manual tests report exit IP, estimated country and HTTPS round-trip time to Cloudflare. The speed test downloads 5 MB and uploads 1 MB. Cloudflare sees the exit IP.
 - **Routing table** uses the first match. Place specific rules above All traffic. Iran lists are bundled.
 - **Users** creates a private link for each new account. Copy it from the row or open its QR code to replace or revoke it. The default link includes VPN credentials and profile downloads. Share it only with the account owner. Changing the password replaces full links. Older links remain valid but must be replaced to copy them again from Users.
-- **Backups** downloads an encrypted, compressed `.vvp` file with accounts, recorded usage, subscriptions and network settings. Keep the passphrase separately. Restore replaces these records, including previous link permissions. Disconnect users first and match the inbound IDs. Public ports, hostnames, admin credentials and certificates stay on the destination server. Use the full CLI backup for disaster recovery.
+- **Security** requires the current admin password and two matching entries of the new password.
+- **Backups** downloads a compressed, unencrypted `.vvp` file with accounts, recorded usage, subscriptions and network settings. The file contains secrets. Store it privately. Only legacy encrypted backups require their original passphrase. Restore replaces these records, including previous link permissions. Disconnect users first and match the inbound IDs. Public ports, hostnames, admin credentials and certificates stay on the destination server. Use the full CLI backup for disaster recovery.
 
 ## Deployment and development
 

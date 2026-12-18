@@ -99,7 +99,7 @@ function updates() {
       "Install v" + version + "?",
       `
             <p>${older() ? "Older releases may not support your settings or this update page. To sign back in, open the panel base URL. " : ""}
-            This restarts the panel and VPN. Users will disconnect and you will need to sign in again.</p>
+            The update checks the new release before switching. If startup fails, the previous release is restarted. Users will disconnect and you will need to sign in again.</p>
             <p id="releaseError" role="alert" class="bad"></p>
             <div class="row actions"><button class="flat" type="button" onclick="closeDialog()">Cancel</button>
             <button class="primary" type="submit">Confirm installation</button></div>`,
