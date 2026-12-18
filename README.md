@@ -48,7 +48,7 @@ Version 1.11.0 imports users, usage, memberships and subscriptions from SQLite i
 If you previously ran the official 1.9 or 1.10 Compose file without the menu, run this once from the dedicated root-owned installation directory. Running `docker compose up -d` alone does not register host tools.
 
 ```sh
-docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:1.12.0 cat /bundle/connect.sh | sh
+docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:1.12.1 cat /bundle/connect.sh | sh
 ```
 
 ## Panel settings

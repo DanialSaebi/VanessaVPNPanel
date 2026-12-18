@@ -48,7 +48,7 @@ curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/me
 اگر نسخهٔ 1.9 یا 1.10 را قبلاً فقط با Compose رسمی اجرا کرده‌اید و منو ندارید، یک بار دستور زیر را در پوشهٔ اختصاصی نصب متعلق به root اجرا کنید. اجرای مستقیم `docker compose up -d` به‌تنهایی ابزارهای میزبان را ثبت نمی‌کند.
 
 ```sh
-docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:1.12.0 cat /bundle/connect.sh | sh
+docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:1.12.1 cat /bundle/connect.sh | sh
 ```
 
 ## تنظیمات پنل

@@ -15,6 +15,7 @@ with sqlite3.connect("data/users.db") as db:
     db.execute("insert into users values (?,?,?,?)",("sample","placeholder",9000000000,"8443"))
 PY
 docker compose up -d --wait --wait-timeout 90 --pull never panel
+test "$(docker compose ps --format '{{.Name}}' database)" = "VanessaVPNPanel-database"
 docker compose exec -T panel python -m panel.infrastructure.database snapshot >snapshot.db
 python3 - <<'PY'
 import sqlite3
