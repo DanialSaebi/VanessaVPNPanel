@@ -11,12 +11,12 @@ test -f data/users.db && test -f data/settings && test -f .env && test -x xray |
 test "$src" != "$PWD" || { echo "Run from a separate checkout." >&2; exit 1; }
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-cp -r "$src/files" "$src/Dockerfile" "$src/Panel" "$src/build.sh" "$src/packages.sh" "$src/requirements.txt" xray "$stage/"
+cp -r "$src/VERSION" "$src/files" "$src/Dockerfile" "$src/Panel" "$src/build.sh" "$src/packages.sh" "$src/requirements.txt" xray "$stage/"
 sh "$stage/build.sh"
 backup=$(mktemp -d "$HOME/vanessa-backup.XXXXXXXX")
 echo "Backup: $backup"
 files="Panel Dockerfile Caddyfile requirements.txt packages.sh bootstrap.sh build.sh app.py admin_auth.py routing.py index.html account.html logs.py edge.sh compose.yaml export.sh archive.py start.sh menu.sh"
-for file in $files files; do
+for file in $files files VERSION; do
   if [ -e "$file" ]; then cp -a "$file" "$backup/"; fi
 done
 cp -p .env data/settings "$backup/"
@@ -40,4 +40,6 @@ done
 docker compose config -q
 docker compose up -d --force-recreate --no-build --pull never
 docker compose ps
-sh menu.sh --install-command "$src"
+install -m 600 "$src/VERSION" VERSION.new
+mv VERSION.new VERSION
+sh menu.sh --install-command

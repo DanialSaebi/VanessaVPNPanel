@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
+version=$(cat VERSION)
 registries="${VANESSA_REGISTRIES:-docker.io docker.arvancloud.ir docker-mirror.liara.ir registry.docker.ir}"
 build_image() {
   for registry in $registries; do
@@ -26,8 +27,8 @@ edge_image() {
   done
   return 1
 }
-build_image vanessavpnpanel/panel:1.6.0 Panel
+build_image "vanessavpnpanel/panel:$version" Panel
 if [ "${1:-all}" != panel ]; then
-  build_image vanessavpnpanel/vpn:1.6.0 Dockerfile
+  build_image "vanessavpnpanel/vpn:$version" Dockerfile
   edge_image
 fi

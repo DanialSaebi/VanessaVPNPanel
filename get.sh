@@ -13,6 +13,18 @@ as_root() {
 }
 
 as_root sh -eu -s -- "$@" <<'SCRIPT'
+latest_release() {
+  url=https://github.com/DanialSaebi/VanessaVPNPanel/releases/latest
+  redirect=$(curl -fsS --max-time 4 -o /dev/null -w '%{redirect_url}' "$url" 2>/dev/null || :)
+  case "$redirect" in
+    https://github.com/DanialSaebi/VanessaVPNPanel/releases/tag/v*)
+      printf '%s\n' "${redirect##*/v}" ;;
+    *)
+      curl -fsS --max-time 4 https://api.github.com/repos/DanialSaebi/VanessaVPNPanel/releases/latest 2>/dev/null |
+        sed -n 's/^[[:space:]]*"tag_name":[[:space:]]*"v\([0-9.]*\)".*/\1/p' | head -n 1 ;;
+  esac | grep -Ex '(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
+}
+
 main() {
   [ "$(uname -m)" = x86_64 ] && command -v apt-get >/dev/null || {
     echo "Use an x86_64 Debian or Ubuntu server." >&2
@@ -24,8 +36,11 @@ main() {
     exit 1
   fi
   apt-get -o Acquire::Retries=3 update </dev/null
-  DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 --no-remove install -y git ca-certificates </dev/null
-  git clone --depth 1 https://github.com/DanialSaebi/VanessaVPNPanel.git "$target"
+  DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 --no-remove install -y git curl ca-certificates </dev/null
+  version=$(latest_release) || { echo "Cannot determine the latest stable release." >&2; exit 1; }
+  echo "Downloading VanessaVPNPanel v$version"
+  git clone --depth 1 --branch "v$version" https://github.com/DanialSaebi/VanessaVPNPanel.git "$target"
+  [ "$(cat "$target"/VERSION)" = "$version" ] || { echo "Release version mismatch." >&2; exit 1; }
   exec sh "$target/install.sh"
 }
 

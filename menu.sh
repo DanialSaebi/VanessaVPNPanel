@@ -8,16 +8,6 @@ if [ "${1:-}" = --install-command ]; then
     echo "Run as root to install the vanessa command." >&2
     exit 1
   fi
-  # Restores keep the revision stored inside the ZIP.
-  if [ -n "${2:-}" ]; then
-    revision=$(git -C "$2" rev-parse --verify HEAD 2>/dev/null || :)
-    if printf '%s\n' "$revision" | grep -Eq '^[0-9a-f]{40}$'; then
-      printf '%s\n' "$revision" >data/revision.tmp
-      mv data/revision.tmp data/revision
-    else
-      rm -f data/revision
-    fi
-  fi
   if [ -e "$dest" ] || [ -L "$dest" ]; then
     if [ -L "$dest" ] || [ ! -f "$dest" ] || [ "$(head -n 2 "$dest")" != "$(head -n 2 "$0")" ]; then
       echo "Keeping existing $dest. Use the online menu instead." >&2
@@ -68,32 +58,36 @@ if [ -t 1 ] && [ "${TERM:-}" != dumb ] && [ -z "${NO_COLOR:-}" ]; then
   reset=$(printf '\033[0m')
 fi
 
-latest_revision() {
-  if command -v git >/dev/null; then
-    GIT_TERMINAL_PROMPT=0 timeout 4 git ls-remote https://github.com/DanialSaebi/VanessaVPNPanel.git refs/heads/main 2>/dev/null |
-      awk '$2 == "refs/heads/main" {print $1}'
-  else
-    curl -fsS --max-time 4 https://api.github.com/repos/DanialSaebi/VanessaVPNPanel/commits/main 2>/dev/null |
-      sed -n 's/^ *"sha": *"\([0-9a-f]*\)",*$/\1/p' | head -n 1
-  fi
+latest_release() {
+  url=https://github.com/DanialSaebi/VanessaVPNPanel/releases/latest
+  redirect=$(curl -fsS --max-time 4 -o /dev/null -w '%{redirect_url}' "$url" 2>/dev/null || :)
+  case "$redirect" in
+    https://github.com/DanialSaebi/VanessaVPNPanel/releases/tag/v*)
+      printf '%s\n' "${redirect##*/v}" ;;
+    *)
+      curl -fsS --max-time 4 https://api.github.com/repos/DanialSaebi/VanessaVPNPanel/releases/latest 2>/dev/null |
+        sed -n 's/^[[:space:]]*"tag_name":[[:space:]]*"v\([0-9.]*\)".*/\1/p' | head -n 1 ;;
+  esac | grep -Ex '(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
 }
 
 versions() {
   if [ ! -f "$tmp/latest" ]; then
-    latest_revision | grep -Ex '[0-9a-f]{40}' >"$tmp/latest" || :
+    latest_release >"$tmp/latest" || :
   fi
   latest=$(cat "$tmp/latest")
   current=''
-  if [ -f "$root/data/revision" ]; then
-    current=$(grep -Ex '[0-9a-f]{40}' "$root/data/revision" || :)
+  if [ -f "$root/VERSION" ]; then
+    current=$(grep -Ex '(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)' "$root/VERSION" | head -n 1)
   fi
-  printf '  Installed   %s%.8s%s   GitHub   %s%.8s%s\n' "$teal" "${current:-unknown}" "$reset" "$teal" "${latest:-offline}" "$reset"
+  printf '  Installed   %s%s%s   GitHub   %s%s%s\n' "$teal" "${current:-unknown}" "$reset" "$teal" "${latest:-offline}" "$reset"
   if [ -z "$latest" ]; then
     printf '  %sUpdate check unavailable%s\n' "$amber" "$reset"
   elif [ -z "$current" ]; then
     printf '  %sVersion unknown · Choose 2 to update%s\n' "$amber" "$reset"
   elif [ "$current" = "$latest" ]; then
     printf '  %s✓ Up to date%s\n' "$green" "$reset"
+  elif [ "$(printf '%s\n' "$current" "$latest" | sort -V | tail -n 1)" = "$current" ]; then
+    printf '  %sInstalled version is newer%s\n' "$teal" "$reset"
   else
     printf '  %s↑ Update available · Choose 2%s\n' "$amber" "$reset"
   fi

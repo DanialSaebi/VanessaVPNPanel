@@ -15,6 +15,18 @@ as_root() {
 as_root sh -eu -s -- "$@" <<'SCRIPT'
 umask 077
 
+latest_release() {
+  url=https://github.com/DanialSaebi/VanessaVPNPanel/releases/latest
+  redirect=$(curl -fsS --max-time 4 -o /dev/null -w '%{redirect_url}' "$url" 2>/dev/null || :)
+  case "$redirect" in
+    https://github.com/DanialSaebi/VanessaVPNPanel/releases/tag/v*)
+      printf '%s\n' "${redirect##*/v}" ;;
+    *)
+      curl -fsS --max-time 4 https://api.github.com/repos/DanialSaebi/VanessaVPNPanel/releases/latest 2>/dev/null |
+        sed -n 's/^[[:space:]]*"tag_name":[[:space:]]*"v\([0-9.]*\)".*/\1/p' | head -n 1 ;;
+  esac | grep -Ex '(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
+}
+
 main() {
   target=${1:-/opt/VanessaVPNPanel}
   cd "$target"
@@ -24,13 +36,16 @@ main() {
   }
   exec 9<.
   flock -n 9 || { echo "Another update is running." >&2; exit 1; }
-  if ! command -v git >/dev/null; then
+  if ! command -v git >/dev/null || ! command -v curl >/dev/null; then
     apt-get -o Acquire::Retries=3 update
-    DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 --no-remove install -y git ca-certificates
+    DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 --no-remove install -y git curl ca-certificates
   fi
   src=$(mktemp -d)
   trap 'rm -r -- "$src"' EXIT
-  git clone --depth 1 --branch main https://github.com/DanialSaebi/VanessaVPNPanel.git "$src"
+  version=$(latest_release) || { echo "Cannot determine the latest stable release." >&2; exit 1; }
+  echo "Downloading VanessaVPNPanel v$version"
+  git clone --depth 1 --branch "v$version" https://github.com/DanialSaebi/VanessaVPNPanel.git "$src"
+  [ "$(cat "$src"/VERSION)" = "$version" ] || { echo "Release version mismatch." >&2; exit 1; }
   sh "$src/update.sh" "$PWD"
 }
 

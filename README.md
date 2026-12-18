@@ -38,9 +38,15 @@ If curl is missing, run `sudo apt-get update && sudo apt-get install -y curl ca-
 | 8 · Reset admin | Set a new administrator username and password from the server terminal. |
 | 0 · Exit | Close the menu. |
 
-**Version check** compares the installed commit with GitHub’s `main` branch. Press Enter to check again. If GitHub is unreachable, the menu stays usable. For older installations showing `unknown`, run option **2** once to record the installed version.
-
 **Admin reset** requires root or sudo access to the server. Choose **8**, type `RESET`, enter a new username (Enter selects `admin`) and type the new password twice. Use 1–32 letters, digits, dots, underscores or hyphens for the username and 14–128 characters for the password. Input is hidden for passwords. Only the panel restarts. All admin sessions end and VPN accounts stay unchanged.
+
+### Releases
+
+Installation and update use the [latest stable GitHub release](https://github.com/DanialSaebi/VanessaVPNPanel/releases/latest). The menu compares its version with the local `VERSION` file. Press Enter to check again. If GitHub is unreachable, the menu stays usable. On older installations showing a commit ID or `unknown`, choose **2** once, then reopen `vanessa`.
+
+Versions follow `MAJOR.MINOR.PATCH`. Breaking changes increment the major number, compatible features increment the minor number, and fixes increment the patch number.
+
+To publish a release, update `VERSION`, the panel and VPN image tags in `compose.yaml`, and `RELEASE_NOTES.md`. Commit and push the matching tag (for example, `v1.7.0`). GitHub Actions validates the version, runs the tests and publishes the release.
 
 ### First installation
 
