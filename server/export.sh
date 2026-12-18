@@ -11,7 +11,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 docker compose exec -T panel python -m panel.infrastructure.database snapshot >"$tmp/users.db"
 docker image save -o "$tmp/images.tar" $(docker compose config --images | sort -u)
-docker run --rm --network none -v "$PWD:/src:ro" -v "$tmp:/out" "$(docker compose config --images panel)" python /src/archive.py
-mv "$tmp/transfer.zip" "$file"
-chmod 600 "$file"
+panel=$(docker compose ps -q panel)
+image=$(docker inspect --format '{{.Image}}' "$panel")
+docker run --rm --network none -v "$PWD:/src:ro" -v "$tmp:/out" "$image" python /src/archive.py
+install -m 600 "$tmp/transfer.zip" "$file"
 echo "$file"

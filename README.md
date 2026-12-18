@@ -39,6 +39,8 @@ Run `vanessa` to open the menu. Cancelling an operation returns to the menu.
 
 ## Updates and migration
 
+If you already run **1.11.0**, use option **2** to get the ZIP fix before creating a new full backup. The update takes a database snapshot first.
+
 Make a full backup with **4** before upgrading. Keep the unencrypted ZIP private. Choose **2** or **Administration → Updates** to upgrade. VPN sessions disconnect during the update.
 
 Version 1.11.0 imports users, usage, memberships and subscriptions from SQLite into PostgreSQL 18 Alpine. The original database stays on disk. New ZIPs include a portable snapshot of the account table and the images. Restore trusted ZIPs with **5**. To return to SQLite, restore a pre-upgrade backup.
@@ -46,7 +48,7 @@ Version 1.11.0 imports users, usage, memberships and subscriptions from SQLite i
 If you previously ran the official 1.9 or 1.10 Compose file without the menu, run this once from the dedicated root-owned installation directory. Running `docker compose up -d` alone does not register host tools.
 
 ```sh
-docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:1.11.0 cat /bundle/connect.sh | sh
+docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:1.11.1 cat /bundle/connect.sh | sh
 ```
 
 ## Panel settings

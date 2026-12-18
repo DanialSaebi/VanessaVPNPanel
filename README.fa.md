@@ -39,6 +39,8 @@ curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/me
 
 ## آپدیت و انتقال اطلاعات
 
+اگر نسخهٔ **1.11.0** نصب است، برای دریافت اصلاحیهٔ ZIP ابتدا گزینهٔ **۲** را بزنید. آپدیت قبل از تغییرات یک کپی از دیتابیس می‌گیرد.
+
 پیش از ارتقا با گزینهٔ **۴** بک‌آپ کامل بگیرید. فایل ZIP رمزگذاری نشده است. آن را خصوصی نگه دارید. برای آپدیت گزینهٔ **۲** یا **Administration → Updates** را بزنید. اتصال‌های VPN حین ارتقا قطع می‌شوند.
 
 نسخهٔ 1.11.0 کاربران، میزان مصرف، عضویت و لینک‌های اشتراک را از SQLite به PostgreSQL 18 Alpine منتقل می‌کند. فایل قبلی برای بازگشت باقی می‌ماند. بک‌آپ جدید یک کپی قابل انتقال از کاربران و ایمیج‌ها دارد. گزینهٔ **۵** آن را بازیابی می‌کند. برای برگشت به نسخه‌های SQLite از بک‌آپ قبل از ارتقا استفاده کنید.
@@ -46,7 +48,7 @@ curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/me
 اگر نسخهٔ 1.9 یا 1.10 را قبلاً فقط با Compose رسمی اجرا کرده‌اید و منو ندارید، یک بار دستور زیر را در پوشهٔ اختصاصی نصب متعلق به root اجرا کنید. اجرای مستقیم `docker compose up -d` به‌تنهایی ابزارهای میزبان را ثبت نمی‌کند.
 
 ```sh
-docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:1.11.0 cat /bundle/connect.sh | sh
+docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:1.11.1 cat /bundle/connect.sh | sh
 ```
 
 ## تنظیمات پنل

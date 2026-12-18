@@ -21,6 +21,16 @@ import sqlite3
 with sqlite3.connect("snapshot.db") as db:
     assert db.execute("select username,vol_used,ports from users").fetchall()==[("sample",9000000000,"8443")]
 PY
+docker cp "$(docker compose ps -q panel):/bundle/export.sh" .
+docker cp "$(docker compose ps -q panel):/bundle/archive.py" .
+archive=$(sh export.sh)
+python3 - "$archive" <<'PYTHON'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as backup:
+    assert {"data/users.db", "images.tar", "docker-compose.yml"} <= set(backup.namelist())
+    assert "data/postgres.ready" not in backup.namelist()
+    assert not any(name.startswith("postgres/") for name in backup.namelist())
+PYTHON
 docker run --rm --network none -e DOMAIN "$image" sh -ec '
   test -s /bundle/docker-compose.yml
   test -x /opt/entrypoint.sh
