@@ -11,7 +11,7 @@ We recommend **Ubuntu 26.04 LTS** or **Debian 13** on x86_64 with TUN enabled. P
 Run these commands in an interactive terminal. Install, update and uninstall use `sudo` automatically for non-root accounts. Without sudo access, log in as root.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/get.sh | sh
+curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/refs/heads/main/get.sh | sh
 ```
 
 If curl is missing, run `sudo apt-get update && sudo apt-get install -y curl ca-certificates` first. Omit `sudo` as root.
@@ -31,7 +31,7 @@ Edit **Domain groups**. In **Routing table**, select a group under **Match**, ch
 For an existing installation in `/opt/VanessaVPNPanel`.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/up.sh | sh
+curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/refs/heads/main/up.sh | sh
 ```
 
 The updater preserves users, usage, settings and certificates. It prints the backup directory for the database and settings before replacing application files. VPN connections briefly disconnect when containers restart.

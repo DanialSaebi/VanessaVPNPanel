@@ -11,7 +11,7 @@
 دستورها را در ترمینال اجرا کنید. نصب، آپدیت و حذف برای کاربران غیرروت خودکار از `sudo` استفاده می‌کنند. اگر دسترسی sudo ندارید، با root وارد شوید.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/get.sh | sh
+curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/refs/heads/main/get.sh | sh
 ```
 
 اگر curl نصب نیست، ابتدا `sudo apt-get update && sudo apt-get install -y curl ca-certificates` را اجرا کنید. با کاربر root، کلمهٔ `sudo` را حذف کنید.
@@ -31,7 +31,7 @@ curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/ge
 اگر پنل در `/opt/VanessaVPNPanel` نصب شده، این دستور را اجرا کنید.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/up.sh | sh
+curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/refs/heads/main/up.sh | sh
 ```
 
 کاربران، حجم مصرف‌شده، تنظیمات و گواهی‌ها حفظ می‌شوند. اسکریپت پیش از جایگزینی فایل‌های برنامه، از دیتابیس و تنظیمات پشتیبان می‌گیرد و مسیر آن را نمایش می‌دهد. هنگام راه‌اندازی مجدد کانتینرها، اتصال‌های VPN برای مدت کوتاهی قطع می‌شوند.
