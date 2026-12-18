@@ -1,9 +1,21 @@
 #!/bin/sh
 set -eu
+
+as_root() {
+  if [ "$(id -u)" = 0 ]; then
+    exec "$@"
+  fi
+  command -v sudo >/dev/null || {
+    echo "Administrator access required. Log in as root or use an account with sudo." >&2
+    exit 1
+  }
+  exec sudo -H -- "$@"
+}
+
+as_root sh -eu -s -- "$@" <<'SCRIPT'
 umask 077
 
 main() {
-  [ "$(id -u)" = 0 ] || { echo "Run as root." >&2; exit 1; }
   target=${1:-/opt/VanessaVPNPanel}
   cd "$target"
   [ -s data/users.db ] && [ -s data/settings ] && [ -s .env ] && [ -x xray ] || {
@@ -23,3 +35,4 @@ main() {
 }
 
 main "$@" </dev/null
+SCRIPT

@@ -1,8 +1,19 @@
 #!/bin/sh
 set -eu
 
+as_root() {
+  if [ "$(id -u)" = 0 ]; then
+    exec "$@"
+  fi
+  command -v sudo >/dev/null || {
+    echo "Administrator access required. Log in as root or use an account with sudo." >&2
+    exit 1
+  }
+  exec sudo -H -- "$@"
+}
+
+as_root sh -eu -s -- "$@" <<'SCRIPT'
 main() {
-  [ "$(id -u)" = 0 ] || { echo "Run as root." >&2; exit 1; }
   [ "$(uname -m)" = x86_64 ] && command -v apt-get >/dev/null || {
     echo "Use an x86_64 Debian or Ubuntu server." >&2
     exit 1
@@ -19,3 +30,4 @@ main() {
 }
 
 main </dev/tty
+SCRIPT

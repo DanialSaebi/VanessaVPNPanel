@@ -8,13 +8,13 @@
 
 پیشنهاد ما **Ubuntu 26.04 LTS** یا **Debian 13** با معماری x86_64 و TUN فعال است. دامنه را به سرور وصل کنید و پورت ۸۰، پورت پنل و هشت پورت متوالی VPN را برای TCP باز کنید.
 
-روی سرور خام با کاربر root در ترمینال اجرا کنید.
+دستورها را در ترمینال اجرا کنید. نصب، آپدیت و حذف برای کاربران غیرروت خودکار از `sudo` استفاده می‌کنند. اگر دسترسی sudo ندارید، با root وارد شوید.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/get.sh | sh
 ```
 
-اگر curl نصب نیست، ابتدا `apt-get update && apt-get install -y curl ca-certificates` را اجرا کنید.
+اگر curl نصب نیست، ابتدا `sudo apt-get update && sudo apt-get install -y curl ca-certificates` را اجرا کنید. با کاربر root، کلمهٔ `sudo` را حذف کنید.
 
 اسکریپت Git را نصب می‌کند، پروژه را در `/opt/VanessaVPNPanel` می‌گیرد و بعد از آماده‌سازی Python، Docker، Compose و Buildx ویزارد ترمینال را باز می‌کند. برای ادامهٔ نصب نیمه‌کاره، `sh /opt/VanessaVPNPanel/install.sh` را اجرا کنید.
 
@@ -28,13 +28,23 @@ curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/ge
 
 ## به‌روزرسانی
 
-اگر پنل در `/opt/VanessaVPNPanel` نصب شده، این دستور را با کاربر root اجرا کنید.
+اگر پنل در `/opt/VanessaVPNPanel` نصب شده، این دستور را اجرا کنید.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/up.sh | sh
 ```
 
 کاربران، حجم مصرف‌شده، تنظیمات و گواهی‌ها حفظ می‌شوند. اسکریپت پیش از جایگزینی فایل‌های برنامه، از دیتابیس و تنظیمات پشتیبان می‌گیرد و مسیر آن را نمایش می‌دهد. هنگام راه‌اندازی مجدد کانتینرها، اتصال‌های VPN برای مدت کوتاهی قطع می‌شوند.
+
+## حذف کامل
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/remove.sh | sh
+```
+
+این دستور کانتینرها، شبکه و ایمیج‌های اختصاصی پنل و پوشهٔ `/opt/VanessaVPNPanel` را همراه با کاربران، تنظیمات و گواهی‌ها حذف می‌کند. خود Docker روی سرور می‌ماند.
+
+اسکریپت بک‌آپ‌های شناخته‌شدهٔ آپدیت در پوشهٔ خانگی root و خروجی‌های ZIP پنل در `/opt` را فهرست می‌کند. برای نگه داشتن آن‌ها Enter بزنید یا برای حذفشان `y` وارد کنید. در پرسش آخر حذف پنل را تأیید کنید. بک‌آپ جدیدی ساخته نمی‌شود.
 
 ## بیلد و لاگ
 
