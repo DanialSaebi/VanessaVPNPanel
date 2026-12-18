@@ -1677,7 +1677,7 @@
             outbound.
           </p>
           <label
-            >VLESS · TCP with TLS<input
+            >VLESS link<input
               id="firstLink"
               type="password"
               autocomplete="off"
@@ -2358,7 +2358,7 @@
         } catch (error) {
           const field = {
             password: [0, "newAdmin", "Use a password with 14–128 characters."],
-            link: [1, "firstLink", "Use a VLESS TCP link with TLS and no extra header, or skip this step."],
+            link: [1, "firstLink", "Check the VLESS address, ID and transport options, or skip this step."],
             dns: [2, "firstDNS", "Enter one to three IPv4 addresses separated by commas."],
             filename: [2, "firstFile", "Start with a letter, digit, underscore or hyphen. Use up to 63 characters, including spaces and dots."],
             xray: [1, "firstLink", "Xray could not validate the configuration. Check the link or skip this step."],
@@ -3121,7 +3121,7 @@
         const [title, copy, action] = {
           outbounds: [
             "VLESS connections",
-            "TCP with TLS. An empty default blocks unmatched traffic.",
+            "VLESS links are checked by Xray. An empty default blocks unmatched traffic.",
             "Add outbound",
           ],
           inbounds: [
@@ -3176,11 +3176,15 @@
             <label>Group name<input name="name" required maxlength="48" ${uses ? "readonly" : ""} value="${esc(item.name || "")}"></label>
             <label>Domains<textarea name="domains" required spellcheck="false" placeholder="example.org, example.net">${esc((item.domains || "").split(/[,\s]+/).join("\n"))}</textarea></label>`;
           } else if (section === "outbounds") {
-            let host = "";
+            let host = "", detail = "VLESS";
             try {
-              host = new URL(item.link).host;
+              const url = new URL(item.link);
+              host = url.host;
+              const params = url.searchParams;
+              detail += " · " + (params.get("type") || params.get("network") || "tcp").toUpperCase()
+                + " · " + (params.get("security") || "none").toUpperCase();
             } catch {}
-            row.innerHTML = `<div class="row"><i class="ico">${icon("outgoing")}</i><div class="grow"><b>${esc(host || "New connection")}</b><small>VLESS · TCP · TLS</small></div>${remove}</div>
+            row.innerHTML = `<div class="row"><i class="ico">${icon("outgoing")}</i><div class="grow"><b>${esc(host || "New connection")}</b><small>${esc(detail)}</small></div>${remove}</div>
       <label>Name<input name="tag" required maxlength="32" value="${esc(item.tag || "")}" ${fixed ? "readonly" : ""} placeholder="e.g. warp"></label>
       <label>VLESS link<div class="secret"><input type="password" name="link" autocomplete="off" spellcheck="false" ${fixed ? "" : "required"} value="${esc(item.link || "")}" placeholder="vless://"><button class="flat" type="button" aria-label="Show link">${icon("eye")}</button></div></label>`;
             const reveal = row.querySelector(".secret button");

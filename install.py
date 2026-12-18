@@ -1,18 +1,11 @@
 #!/usr/bin/env python3
-import hashlib
 import os
 import platform
 import re
 import socket
 import subprocess
-import tempfile
 import time
-import zipfile
 from pathlib import Path
-
-XRAY = "https://github.com/XTLS/Xray-core/releases/download/v26.10.31/Xray-linux-64.zip"
-SHA256 = "e4bd9119f50ae7c41658b1abd0679ae06f98bd864a2907ff33f2f2cf7081b214"
-
 
 def ask(label, default, valid):
     while True:
@@ -26,30 +19,11 @@ def port(label, default, maximum=65535):
     return int(ask(label, str(default), lambda v: v.isascii() and v.isdigit() and 1 <= int(v) <= maximum))
 
 
-def get_xray():
-    if Path("xray").is_file() and os.access("xray", os.X_OK):
-        subprocess.run(["./xray", "version"], check=True, stdout=subprocess.DEVNULL)
-        return
-    with tempfile.TemporaryDirectory(dir=".") as tmp:
-        archive = Path(tmp, "xray.zip")
-        for prefix in ("", "https://ghfast.top/", "https://gh-proxy.com/"):
-            result = subprocess.run(["curl","-fsSL","--proto","=https","--connect-timeout","12",
-                                     "--max-time","120","--retry","2","-o",archive,prefix+XRAY])
-            if not result.returncode and hashlib.sha256(archive.read_bytes()).hexdigest()==SHA256:
-                break
-        else:
-            raise SystemExit("Unable to download verified Xray archive")
-        with zipfile.ZipFile(archive) as z:
-            binary = Path(z.extract("xray", tmp))
-        binary.chmod(0o755)
-        binary.replace("xray")
-
-
 def install():
     os.chdir(Path(__file__).resolve().parent)
     os.umask(0o077)
     if Path(".env").exists() or any(Path("data", f).exists() for f in ("admin", "users.db", "settings")):
-        raise SystemExit("Existing installation. Use sh build.sh && docker compose up -d --no-build")
+        raise SystemExit("Existing installation. Use vanessa option 2.")
     if platform.machine() != "x86_64" or not Path("/dev/net/tun").exists():
         raise SystemExit("Linux x86_64 and /dev/net/tun required")
     subprocess.run(["docker", "compose", "version"], check=True)
@@ -73,16 +47,12 @@ def install():
                 raise SystemExit("TCP 80 is required for certificate validation")
             print(f"TCP {number} unavailable")
     path = ask("Panel path", "/", lambda v: len(v) <= 128 and re.fullmatch(r"/|/?[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*/?", v)).strip("/")
-    iran = ask("Download Iran lists? y/n", "n", lambda v: v in ("y","n"))
     print(f"Open TCP 80, {panel}, {base}-{base+7}. Point {domain} to this server.")
     if input("Install? [y/N]: ").lower() != "y":
         return
-    get_xray()
     for folder in ("tls","data"):
         Path(folder).mkdir(exist_ok=True)
         Path(folder).chmod(0o700)
-    if iran == "y" and subprocess.call(["sh","update-iran.sh"]):
-        print("Iran lists unavailable. Retry with sh /opt/VanessaVPNPanel/update-iran.sh")
     env = dict(os.environ, DOMAIN=domain, PANEL_PORT=str(panel), VPN_BASE=str(base), VPN_RANGE=f"{base}-{base+7}")
     subprocess.run(["sh","build.sh"], env=env, check=True)
     Path(".env").write_text(f"DOMAIN={domain}\nPANEL_PORT={panel}\nVPN_BASE={base}\nVPN_RANGE={base}-{base+7}\n")

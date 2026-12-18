@@ -1,9 +1,7 @@
-## VanessaVPNPanel v1.8.2
+## VanessaVPNPanel v1.9.0
 
-- Fix Iran IP and domain list validation during installation and manual refresh.
-- Include the corrected refresh script when upgrading existing installations.
-- Keep existing lists when a download fails validation.
+- Start from docker-compose.yml with two prebuilt Linux amd64 images. Xray, Caddy, Iran routing lists and management scripts are bundled.
+- Install and update without Git, source builds or separate routing downloads. Managed updates migrate compose.yaml automatically.
+- Import more VLESS transports, including WebSocket, gRPC, XHTTP and REALITY profiles. The wizard checks the link with Xray before proceeding.
 
-If you selected Iran lists during an earlier installation and the download failed, update with `vanessa` option **2**, then run `sh /opt/VanessaVPNPanel/update-iran.sh` as root. No reinstall is needed.
-
-[English guide](https://github.com/DanialSaebi/VanessaVPNPanel/blob/v1.8.2/README.md) · [راهنمای فارسی](https://github.com/DanialSaebi/VanessaVPNPanel/blob/v1.8.2/README.fa.md)
+For an existing managed installation, use the [new menu](https://github.com/DanialSaebi/VanessaVPNPanel#server-menu) once and choose 2. Back up before upgrading. VPN sessions reconnect.

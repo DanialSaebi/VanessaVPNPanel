@@ -6,7 +6,7 @@ if [ "$PWD" != /opt/VanessaVPNPanel ] || [ ! -d /run/systemd/system ]; then
   exit 0
 fi
 install -d -m 755 /usr/local/lib/vanessa
-install -m 600 up.sh releases.py update-worker.py /usr/local/lib/vanessa/
+install -m 600 menu.sh releases.py update-worker.py /usr/local/lib/vanessa/
 install -d -m 700 /var/lib/vanessa-updates
 cat >/etc/systemd/system/vanessa-update.socket <<'UNIT'
 [Unit]

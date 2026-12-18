@@ -11,15 +11,18 @@ class ReleaseTests(unittest.TestCase):
         version = (ROOT / 'VERSION').read_text().strip()
         self.assertRegex(version, r'^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$')
         self.assertIn(f'v{version}', (ROOT / 'RELEASE_NOTES.md').read_text().splitlines()[0])
-        compose = (ROOT / 'compose.yaml').read_text().splitlines()
+        compose = (ROOT / 'docker-compose.yml').read_text().splitlines()
         for image in ('panel', 'vpn'):
-            self.assertIn(f'    image: vanessavpnpanel/{image}:{version}', compose)
+            self.assertIn(f'    image: ghcr.io/danialsaebi/vanessavpnpanel/{image}:{version}', compose)
 
-    def test_standalone_scripts_use_same_release(self):
-        def resolver(script):
-            return (ROOT / script).read_text().split('latest_release() {')[1].split('\n}')[0]
-        self.assertEqual(resolver('get.sh'), resolver('menu.sh'))
-        self.assertEqual(resolver('up.sh'), resolver('menu.sh'))
+        self.assertFalse(any('build:' in line or './xray' in line for line in compose))
+
+    def test_image_only_install(self):
+        for name in ('menu.sh', 'get.sh', 'up.sh', 'install.py', 'build.sh', 'update.sh'):
+            source = (ROOT / name).read_text()
+            for forbidden in ('git clone', 'update-iran.sh', 'get_xray', 'docker build'):
+                self.assertNotIn(forbidden, source)
+        self.assertIn(':/bundle/.', (ROOT / 'menu.sh').read_text())
 
     def test_version_display(self):
         menu = (ROOT / 'menu.sh').read_text()

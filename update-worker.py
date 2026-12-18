@@ -35,7 +35,7 @@ def run():
             client.close()
             if stable(github("/tags/v" + version)) != version:
                 return
-            result = subprocess.run(["/bin/sh", "/usr/local/lib/vanessa/up.sh", "--version", version],
+            result = subprocess.run(["/bin/sh", "/usr/local/lib/vanessa/menu.sh", "--update", "--version", version],
                                     stdin=subprocess.DEVNULL, env={**os.environ, "HOME": "/root"})
             success = result.returncode == 0
         finally:

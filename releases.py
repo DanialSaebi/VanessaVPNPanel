@@ -30,7 +30,7 @@ def github(path):
 
 def catalog():
     versions = {stable(item) for item in github("?per_page=100")}
-    versions.discard(None)
+    versions = {v for v in versions if v and number(v) >= (1, 9, 0)}
     latest = stable(github("/latest"))
     if not latest:
         raise ValueError("Invalid stable version")

@@ -24,6 +24,8 @@ class RecoveryTests(unittest.TestCase):
             for name in recovery.REQUIRED - {"compose.yaml", "data/users.db"}:
                 archive.writestr(name, "{}")
             archive.write(db, "data/users.db")
+            archive.writestr("app.py", "legacy")
+            archive.writestr("xray", "legacy")
             archive.writestr("compose.yaml", "name: vanessavpnpanel\n")
 
     @patch("recovery.subprocess.run")
@@ -42,6 +44,8 @@ class RecoveryTests(unittest.TestCase):
 
     def test_reject_incomplete_archive(self):
         with ZipFile(self.archive, "w") as archive:
+            archive.writestr("app.py", "legacy")
+            archive.writestr("xray", "legacy")
             archive.writestr("compose.yaml", "name: vanessavpnpanel")
         with self.assertRaises(ValueError):
             recovery.unpack(self.archive, self.stage)

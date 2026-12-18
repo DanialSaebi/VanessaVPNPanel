@@ -29,23 +29,99 @@ def settings():
     return cfg
 
 
+def transport(stream, q):
+    network = stream['network']
+    host = q.get('host', '')
+    path = q.get('path', '/')
+    header = q.get('headerType', 'none')
+    if network == 'tcp':
+        check(header in ('none', 'http'))
+        if header == 'http':
+            request = dict(path=path.split(','))
+            if host:
+                request['headers'] = {'Host': host.split(',')}
+            stream['tcpSettings'] = dict(header=dict(type='http', request=request))
+    elif network in ('ws', 'httpupgrade'):
+        if 'ed' in q:
+            check(q['ed'].isdecimal())
+            path += ('&' if '?' in path else '?') + 'ed=' + q['ed']
+        stream[network + 'Settings'] = dict(host=host, path=path)
+    elif network == 'grpc':
+        check(q.get('mode', 'gun') in ('gun', 'multi', 'single'))
+        stream['grpcSettings'] = dict(serviceName=q.get('serviceName', path.lstrip('/')),
+                                      authority=q.get('authority', host),
+                                      multiMode=q.get('mode') == 'multi')
+    elif network == 'xhttp':
+        opts = dict(host=host, path=path, mode=q.get('mode', 'auto'))
+        if 'extra' in q:
+            extra = json.loads(q['extra'])
+            # Do not import arbitrary nested streams, file paths or socket settings.
+            check(isinstance(extra, dict) and set(extra) <= {
+                'headers', 'xPaddingBytes', 'noGRPCHeader', 'noSSEHeader', 'scMaxEachPostBytes',
+                'scMinPostsIntervalMs', 'scStreamUpServerSecs', 'xmux', 'xPaddingObfsMode',
+                'xPaddingKey', 'xPaddingHeader', 'xPaddingPlacement', 'xPaddingMethod',
+                'uplinkHTTPMethod', 'sessionIDPlacement', 'sessionIDKey', 'seqPlacement', 'seqKey'})
+            opts['extra'] = extra
+        stream['xhttpSettings'] = opts
+    elif network == 'kcp':
+        stream['kcpSettings'] = {}
+        if 'seed' in q or header != 'none':
+            masks = [dict(type='mkcp-legacy', settings=dict(value=q.get('seed', '')))]
+            if header != 'none':
+                masks.append(dict(type='mkcp-legacy', settings=dict(header=header, value=host)))
+            stream['finalmask'] = dict(udp=masks)
+    elif network == 'hysteria':
+        stream['hysteriaSettings'] = dict(version=2, auth=q.get('auth', ''))
+    elif network == 'xdrive':
+        opts = json.loads(q.get('extra', '{}'))
+        check(isinstance(opts, dict) and opts.get('service') in ('s3', 'google-drive'))
+        stream['xdriveSettings'] = opts
+    else:
+        raise ValueError('Unsupported VLESS transport')
+
+
 def outbound(link):
-    u=urlsplit(link.strip())
-    q=dict(parse_qsl(u.query,strict_parsing=True))
-    # Some VLESS exporters spell out the default TCP header mode.
-    check(q.pop('headerType', 'none') == 'none')
-    check(u.username and u.hostname)
-    check(u.scheme=='vless' and u.port and not u.password and not u.path and re.fullmatch('[a-z0-9.-]{1,253}',u.hostname))
-    check(set(q)<=set('type security encryption sni alpn fp'.split()) and q.get('type','tcp')=='tcp' and q.get('security')=='tls' and q.get('encryption','none')=='none')
-    host=q.get('sni') or u.hostname
-    check(re.fullmatch('[a-zA-Z0-9.-]{1,253}',host))
-    tls=dict(serverName=host,fingerprint=q.get('fp','chrome'))
-    if q.get('alpn'):
-        tls['alpn']=q['alpn'].split(',')
-        check(set(tls['alpn'])<={'http/1.1','h2'})
-    check(tls['fingerprint'] in 'chrome firefox safari ios android edge random'.split())
-    peer=dict(address=u.hostname,port=u.port,users=[dict(id=str(uuid.UUID(u.username)),encryption='none')])
-    return dict(protocol='vless',settings=dict(vnext=[peer]),streamSettings=dict(network='tcp',security='tls',tlsSettings=tls))
+    u = urlsplit(link.strip())
+    check(u.scheme == 'vless' and u.username and u.hostname and u.port and not u.password and u.path in ('', '/'))
+    address = u.hostname.encode('idna').decode()
+    if ':' in address:
+        address = str(ipaddress.IPv6Address(address))
+    else:
+        check(re.fullmatch(r'[a-z0-9.-]{1,253}', address))
+    pairs = parse_qsl(u.query, max_num_fields=64)
+    check(all(not any(c in value for c in '\r\n\0') for _, value in pairs))
+    q = dict(pairs)
+    check(len(q) == len(pairs))
+    check(set(q) <= set('type network security encryption flow sni serverName alpn fp pbk publicKey sid shortId spx spiderX pqv pcs vcn ech headerType host path ed mode serviceName authority extra seed auth allowInsecure insecure'.split()))
+    check(all(q.get(k, '0').lower() in ('0', 'false') for k in ('allowInsecure', 'insecure')))
+    network = q.get('type', q.get('network', 'tcp')).lower()
+    network = {'raw':'tcp', 'websocket':'ws', 'splithttp':'xhttp', 'mkcp':'kcp'}.get(network, network)
+    security = q.get('security', 'none').lower()
+    check(security in ('none', 'tls', 'reality'))
+    stream = dict(network=network, security=security)
+    transport(stream, q)
+    host = q.get('sni') or q.get('serverName') or address
+    fp = q.get('fp', 'chrome')
+    if security == 'tls':
+        tls = dict(serverName=host, fingerprint=fp)
+        if 'alpn' in q:
+            tls['alpn'] = [v.strip() for v in q['alpn'].split(',')]
+        for key, field in [('pcs','pinnedPeerCertSha256'), ('vcn','verifyPeerCertByName'), ('ech','echConfigList')]:
+            if key in q:
+                tls[field] = q[key]
+        stream['tlsSettings'] = tls
+    elif security == 'reality':
+        key = q.get('pbk') or q.get('publicKey')
+        check(key and network in ('tcp', 'grpc', 'xhttp'))
+        stream['realitySettings'] = dict(serverName=host, fingerprint=fp, publicKey=key,
+            shortId=q.get('sid', q.get('shortId', '')), spiderX=q.get('spx', q.get('spiderX', '/')),
+            mldsa65Verify=q.get('pqv', ''))
+    user = dict(id=str(uuid.UUID(u.username)), encryption=q.get('encryption', 'none'))
+    if 'flow' in q:
+        check(q['flow'] in ('xtls-rprx-vision', 'xtls-rprx-vision-udp443') and network == 'tcp')
+        user['flow'] = q['flow']
+    peer = dict(address=address, port=u.port, users=[user])
+    return dict(protocol='vless', settings=dict(vnext=[peer]), streamSettings=stream)
 
 
 def site(value):
@@ -55,8 +131,13 @@ def site(value):
     return 'domain:' + name
 
 
+def bundled(name):
+    asset = Path('/defaults') / name
+    return asset if asset.is_file() else Path(name)
+
+
 def iran(kind):
-    lines = Path(kind + '.txt').read_text().splitlines()
+    lines = bundled(kind + '.txt').read_text().splitlines()
     check(len(lines) > 100)
     if kind == 'iran-ip':
         return [str(ipaddress.IPv4Network(line)) for line in lines]
@@ -130,7 +211,7 @@ def compile_policy(cfg):
             check(kind == 'all')
             rule['network'] = 'tcp,udp'
         rules.append(rule)
-    ins = json.loads(Path('inbounds.json').read_text())
+    ins = json.loads(bundled('inbounds.json').read_text())
     if cfg['rules']:
         for inbound in ins:
             inbound['sniffing']['routeOnly'] = True

@@ -35,16 +35,16 @@ as_root() {
   exec sudo -H -- "$@"
 }
 
-as_root sh -eu -s <<'SCRIPT'
+as_root sh -eu -s -- "$@" <<'SCRIPT'
 umask 077
 cd /
-base=https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/refs/heads/main
 tmp=$(mktemp -d)
-trap 'rm -r -- "$tmp"' EXIT
-
-fetch() {
-  curl -fsSL --retry 3 --connect-timeout 15 "$base/$1" -o "$tmp/$1"
+cid=''
+cleanup() {
+  if [ -n "$cid" ]; then docker rm "$cid" >/dev/null || :; fi
+  rm -r -- "$tmp"
 }
+trap cleanup EXIT
 
 root=/opt/VanessaVPNPanel
 green='' teal='' blue='' red='' amber='' muted='' reset=''
@@ -121,7 +121,7 @@ dashboard() {
   printf '\n  %s◆  VanessaVPNPanel%s\n' "$teal" "$reset"
   printf '  %s──────────────────────────────────────%s\n' "$muted" "$reset"
   ready=no
-  if [ ! -f "$root/compose.yaml" ] || [ ! -f "$root/.env" ]; then
+  if [ ! -f "$root/.env" ]; then
     printf '  %sNot installed · Choose 1 to set up%s\n' "$amber" "$reset"
   else
     versions
@@ -175,6 +175,138 @@ service_action() {
   fi
 }
 
+apt_update() {
+  if [ "${apt_updated:-}" != yes ]; then
+    apt-get -o Acquire::Retries=3 update
+    apt_updated=yes
+  fi
+}
+
+apt_install() {
+  apt_update
+  DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 --no-remove install -y "$@" </dev/null
+}
+
+candidate() {
+  LC_ALL=C apt-cache policy "$1" | awk '/Candidate:/ && $2 != "(none)" {print $2}'
+}
+
+install_docker() {
+  . /etc/os-release
+  case "$ID" in
+    debian|ubuntu) ;;
+    *) echo "Install Docker Engine and Compose v2 for $ID." >&2; exit 1 ;;
+  esac
+  apt_update
+  if [ -n "$(candidate docker-compose-plugin)" ] && [ -n "$(candidate docker-ce)" ]; then
+    apt_install docker-ce docker-ce-cli containerd.io docker-compose-plugin
+  elif [ -n "$(candidate docker-compose-v2)" ]; then
+    apt_install docker.io docker-compose-v2
+  elif dpkg --compare-versions "$(candidate docker-compose)" ge 2; then
+    apt_install docker.io docker-compose
+  else
+    # Use Docker’s repository when the distribution lacks Compose v2.
+    apt_install ca-certificates curl
+    codename=${UBUNTU_CODENAME:-${VERSION_CODENAME:?Missing release codename}}
+    repo="https://download.docker.com/linux/$ID"
+    install -d -m 0755 /etc/apt/keyrings
+    key=/etc/apt/keyrings/vanessa-docker.asc
+    curl -fsSL --retry 3 --connect-timeout 15 "$repo/gpg" -o "$key.tmp"
+    chmod 0644 "$key.tmp"
+    mv "$key.tmp" "$key"
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=$key] $repo $codename stable" > /etc/apt/sources.list.d/vanessa-docker.list
+    apt_updated=no
+    apt_install docker-ce docker-ce-cli containerd.io docker-compose-plugin
+  fi
+}
+
+ready() {
+  command -v curl >/dev/null && command -v python3 >/dev/null &&
+    python3 -c 'import sqlite3, sys; sys.exit(sys.version_info < (3,9))' 2>/dev/null
+}
+bootstrap() {
+  if ! ready; then
+    [ "$(id -u)" = 0 ] || { echo "Run as root to install Python 3 and curl." >&2; exit 1; }
+    if command -v apt-get >/dev/null; then
+      apt_install python3 curl ca-certificates
+    elif command -v dnf >/dev/null; then
+      dnf -y --setopt=retries=3 install python3 curl ca-certificates
+    elif command -v apk >/dev/null; then
+      apk add --no-cache python3 curl ca-certificates
+    else
+      echo "Install Python 3.9+ and curl." >&2; exit 1
+    fi
+    ready || { echo "Python 3.9+ with sqlite3 and curl required." >&2; exit 1; }
+  fi
+  if [ "${1:-}" = install ] && [ "$(id -u)" = 0 ] && command -v apt-get >/dev/null; then
+    if [ ! -c /dev/net/tun ]; then
+      command -v modprobe >/dev/null || apt_install kmod
+      modprobe tun 2>/dev/null || true
+      [ -c /dev/net/tun ] || { echo "Enable TUN on this server and rerun sh install.sh." >&2; exit 1; }
+    fi
+    if ! docker compose version >/dev/null 2>&1; then
+      install_docker
+    fi
+    if ! docker info >/dev/null 2>&1; then
+      if [ -d /run/systemd/system ]; then
+        systemctl enable --now docker
+      else
+        service docker start
+      fi
+      docker info >/dev/null
+    fi
+  fi
+  docker compose version >/dev/null 2>&1 || { echo "Install Docker Engine and Compose v2." >&2; exit 1; }
+}
+
+select_version() {
+  version=${1#v}
+  case "$version" in ''|*[!0-9.]*) echo "Invalid version." >&2; return 1 ;; esac
+  printf '%s\n' "$version" | grep -Exq '(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})' || return 1
+  if [ "$(printf '%s\n' 1.9.0 "$version" | sort -V | head -1)" != 1.9.0 ]; then
+    echo "Self-contained images require v1.9.0 or later. Use an earlier backup to restore older versions." >&2
+    return 1
+  fi
+}
+
+bundle() {
+  if [ -z "${1:-}" ]; then
+    requested=$(latest_release) || { echo "No release metadata. Choose 9 for an exact version." >&2; return 1; }
+  else
+    requested=$1
+  fi
+  select_version "$requested"
+  image=ghcr.io/danialsaebi/vanessavpnpanel/panel:$version
+  docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"
+  cid=$(docker create "$image")
+  docker cp "$cid:/bundle/." "$tmp/"
+  docker rm "$cid" >/dev/null
+  cid=''
+  [ "$(cat "$tmp/VERSION")" = "$version" ] || { echo "Image version mismatch." >&2; return 1; }
+}
+
+deploy() {
+  mode=$1
+  if [ "$mode" = install ] && [ -e "$root" ]; then
+    echo "Directory exists. Resume with sh $root/install.sh or use Update." >&2
+    exit 1
+  fi
+  if [ "$mode" = update ]; then
+    cd "$root"
+    exec 9<.
+    flock -n 9 || { echo "Another operation is running." >&2; exit 1; }
+  fi
+  bootstrap install
+  bundle "${2:-}"
+  if [ "$mode" = install ]; then
+    mkdir -p "$root"
+    cp -a "$tmp/." "$root/"
+    sh "$root/install.sh" </dev/tty
+  else
+    sh "$tmp/update.sh" "$root" </dev/null
+  fi
+}
+
 menu() {
   while :; do
     dashboard
@@ -192,40 +324,51 @@ menu() {
         continue ;;
       9)
         echo "Releases: https://github.com/DanialSaebi/VanessaVPNPanel/releases"
-        printf '  Version (e.g. 1.8.0, Enter to cancel): '
+        printf '  Version (e.g. 1.9.0, Enter to cancel): '
         read -r selected || exit 0
         [ -n "$selected" ] || continue
-        script=get.sh
+        mode=install
         if [ -f "$root/.env" ]; then
-          script=up.sh
+          mode=update
           echo "VPN sessions will disconnect. Back up before downgrading."
         fi
         printf '  Install selected version? [y/N] '
         read -r answer || exit 0
-        case "$answer" in y|Y|yes|YES) fetch "$script"; sh "$tmp/$script" --version "$selected"; return ;; esac
+        case "$answer" in y|Y|yes|YES) deploy "$mode" "$selected"; return ;; esac
         continue ;;
       0) exit 0 ;;
       6|7) service_action; continue ;;
-      1) script=get.sh ;;
-      2) script=up.sh ;;
-      3) script=remove.sh ;;
-      4|5)
-        fetch recovery.py
-        if [ "$choice" = 5 ]; then
-          fetch menu.sh
-          fetch bootstrap.sh
-          sh "$tmp/bootstrap.sh" install
+      1) deploy install; return ;;
+      2) deploy update; return ;;
+      3|4|5)
+        tools=$root
+        if [ ! -f "$tools/recovery.py" ] || [ ! -f "$tools/remove.sh" ]; then
+          bootstrap install
+          bundle
+          tools=$tmp
         fi
-        python3 -I "$tmp/recovery.py" "$choice"
-        if [ "$choice" = 5 ]; then sh "$tmp/menu.sh" --install-command; fi
+        if [ "$choice" = 3 ]; then
+          sh "$tools/remove.sh"
+        else
+          python3 -I "$tools/recovery.py" "$choice"
+          if [ "$choice" = 5 ]; then sh "$root/menu.sh" --install-command; fi
+        fi
         return ;;
-      *) echo "Choose a number from 0 to 9."; continue ;;
+      *) echo "Choose a number from 0 to 9." ;;
     esac
-    fetch "$script"
-    sh "$tmp/$script"
-    return
   done
 }
 
-menu </dev/tty
+case "${1:-}" in
+  --install|--update)
+    mode=${1#--}
+    shift
+    if [ "$#" -gt 0 ]; then
+      [ "$#" = 2 ] && [ "$1" = --version ] || exit 1
+      select_version "$2"
+    fi
+    deploy "$mode" "${2:-}" ;;
+  --bootstrap) bootstrap install ;;
+  *) menu </dev/tty ;;
+esac
 SCRIPT

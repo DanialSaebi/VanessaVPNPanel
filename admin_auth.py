@@ -49,7 +49,7 @@ def reset():
 
 
 def prompt_reset():
-    if not Path("data/admin").is_file() or not Path("compose.yaml").is_file():
+    if not Path("data/admin").is_file() or not any(Path(f).is_file() for f in ("docker-compose.yml", "compose.yaml")):
         raise SystemExit("Panel is not initialized.")
     print("This signs out all administrators and restarts only the panel.")
     if input("Type RESET to continue: ").strip() != "RESET":

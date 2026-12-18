@@ -105,7 +105,13 @@ def setup_error(data, link_only=False):
         return 'link'
     if link.strip():
         try:
-            outbound(link.strip())
+            parsed = outbound(link.strip())
+            if link_only:
+                subprocess.run(['/xray', 'run', '-test', '-c', 'stdin:'],
+                               input=json.dumps({'outbounds':[parsed]}).encode(),
+                               capture_output=True, check=True, timeout=10)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            return 'xray'
         except (ValueError, TypeError, AttributeError):
             return 'link'
     if link_only:

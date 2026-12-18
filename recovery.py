@@ -13,7 +13,7 @@ import zipfile
 
 TARGET = Path("/opt/VanessaVPNPanel")
 REQUIRED = {
-    ".env", "app.py", "compose.yaml", "xray", "images.tar", "start.sh",
+    ".env", "images.tar", "start.sh",
     "export.sh", "archive.py", "data/admin", "data/salt", "data/settings",
     "data/current.json", "data/users.db", "data/subscription.key",
     "data/pki/ca.crt", "data/pki/ca.key", "data/pki/server.key",
@@ -21,8 +21,16 @@ REQUIRED = {
 }
 
 
+def complete(names):
+    names = set(names)
+    return REQUIRED <= names and ({"docker-compose.yml", "VERSION", "menu.sh", "setup-updates.sh"} <= names
+                                   or {"compose.yaml", "app.py", "xray"} <= names)
+
+
 def check_panel(directory):
-    compose = directory / "compose.yaml"
+    compose = directory / "docker-compose.yml"
+    if not compose.is_file():
+        compose = directory / "compose.yaml"
     if (not compose.is_file() or "name: vanessavpnpanel" not in compose.read_text().splitlines()
             or not (directory / "data/users.db").is_file()):
         raise SystemExit(f"No initialized VanessaVPNPanel installation at {directory}.")
@@ -34,7 +42,7 @@ def backup():
     result = subprocess.check_output(["sh", "export.sh"], cwd=TARGET, text=True)
     path = Path(result.strip().splitlines()[-1]).resolve()
     with zipfile.ZipFile(path) as source:
-        if not REQUIRED.issubset(source.namelist()):
+        if not complete(source.namelist()):
             raise ValueError("Incomplete backup. Check panel initialization and certificates.")
     print(path, flush=True)
     return path
@@ -58,7 +66,7 @@ def choose_archive():
 def unpack(archive, stage):
     with zipfile.ZipFile(archive) as source:
         names = source.namelist()
-        if len(set(names)) != len(names) or not REQUIRED.issubset(names):
+        if len(set(names)) != len(names) or not complete(names):
             raise ValueError("Incomplete or duplicate ZIP entries.")
         for item in source.infolist():
             path = Path(item.filename)
@@ -75,7 +83,8 @@ def unpack(archive, stage):
             raise ValueError("Database integrity check failed.")
         db.execute("select username from users limit 1")
     (stage / "tls").mkdir(exist_ok=True)
-    (stage / "xray").chmod(0o755)
+    if (stage / "xray").is_file():
+        (stage / "xray").chmod(0o755)
     subprocess.run(["docker", "compose", "config", "-q"], cwd=stage, check=True)
 
 

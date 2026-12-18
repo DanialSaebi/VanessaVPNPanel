@@ -54,7 +54,7 @@ class PolicyTest(unittest.TestCase):
         explicit = link.replace('&sni=', '&headerType=none&sni=')
         self.assertEqual(outbound(explicit), outbound(link))
         with self.assertRaises(ValueError):
-            outbound(explicit.replace('headerType=none', 'headerType=http'))
+            outbound(explicit.replace('headerType=none', 'headerType=invalid'))
 
     def test_skip_outbound(self):
         self.cfg['outbounds'] = [dict(tag='default', link='')]
@@ -81,3 +81,30 @@ class PolicyTest(unittest.TestCase):
                        [dict(name='Music', domains='example.com')]*2):
             with self.assertRaises(ValueError):
                 compile_policy({**self.cfg, 'groups': groups})
+
+class TransportTests(unittest.TestCase):
+    def test_transports(self):
+        import subprocess
+        import base64
+        binary = Path(__file__).resolve().with_name('xray')
+        key = base64.urlsafe_b64encode(os.urandom(32)).decode().rstrip('=')
+        for query in ('tcp&headerType=none', 'raw&headerType=http&host=example.org',
+                      'ws&path=%2Fws&ed=256', 'grpc&serviceName=test&mode=multi',
+                      'xhttp&mode=auto', 'httpupgrade', 'kcp&seed=test&headerType=srtp',
+                      'hysteria&auth=test', 'tcp&security=reality&flow=xtls-rprx-vision&pbk='+key):
+            with self.subTest(query=query):
+                if 'security=' not in query:
+                    query += '&security=tls'
+                config = outbound(f'vless://{uuid.uuid4()}@[2001:db8::1]:443?type='+query)
+                self.assertEqual(config['settings']['vnext'][0]['address'], '2001:db8::1')
+                if binary.is_file():
+                    subprocess.run([binary, 'run', '-test', '-c', 'stdin:'], check=True,
+                                   input=json.dumps(dict(outbounds=[config])), text=True,
+                                   capture_output=True, timeout=10)
+
+    def test_reject_unsafe_and_invalid_options(self):
+        for query in ('type=unknown', 'security=reality', 'type=ws&allowInsecure=true',
+                      'type=xhttp&extra=%7B%22downloadSettings%22%3A%7B%7D%7D',
+                      'type=ws&type=tcp'):
+            with self.subTest(query=query), self.assertRaises(ValueError):
+                outbound(f'vless://{uuid.uuid4()}@vpn.example.org:443?'+query)

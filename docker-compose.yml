@@ -1,3 +1,4 @@
+# Set DOMAIN in .env or export DOMAIN=vpn.example.org before docker compose up -d.
 name: vanessavpnpanel
 x-default: &default
   restart: unless-stopped
@@ -11,30 +12,29 @@ services:
   edge:
     <<: *default
     container_name: VanessaVPNPanel-edge
-    image: vanessavpnpanel/edge:2.11.9
-    entrypoint: ["/bin/sh","/edge.sh"]
+    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.9.0
+    entrypoint: ["/bin/sh", "/edge.sh"]
     environment:
       DOMAIN: ${DOMAIN:?Set DOMAIN}
+      XDG_DATA_HOME: /data
+      XDG_CONFIG_HOME: /config
       TZ: "IRST-3:30"
     ports: ["80:80","${PANEL_PORT:-9443}:9443"]
-    volumes: ["./tls:/data","./edge.sh:/edge.sh:ro","./files/events.awk:/events.awk:ro","./Caddyfile:/etc/caddy/Caddyfile:ro"]
+    volumes: ["./tls:/data"]
   panel:
     <<: *default
     container_name: VanessaVPNPanel-panel
-    image: vanessavpnpanel/panel:1.8.2
-    build: {context: ., dockerfile: Panel}
+    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.9.0
     environment:
       TZ: Asia/Tehran
       PANEL_PORT: ${PANEL_PORT:-9443}
       VPN_BASE: ${VPN_BASE:-8443}
       DOMAIN: ${DOMAIN}
-    volumes: ["/var/lib/vanessa-updates:/var/lib/vanessa-updates:ro","./VERSION:/VERSION:ro","./releases.py:/releases.py:ro","./data:/data","./routing.py:/routing.py:ro","./app.py:/app.py:ro","./admin_auth.py:/admin_auth.py:ro","./index.html:/index.html:ro","./account.html:/account.html:ro","./xray:/xray:ro"]
-    command: python -u /app.py
+    volumes: ["./data:/data","/var/lib/vanessa-updates:/var/lib/vanessa-updates:ro"]
   openvpn:
     <<: *default
     container_name: VanessaVPNPanel-vpn
-    image: vanessavpnpanel/vpn:1.8.2
-    build: .
+    image: ghcr.io/danialsaebi/vanessavpnpanel/vpn:1.9.0
     environment:
       TZ: "IRST-3:30"
       VPN_BASE: ${VPN_BASE:-8443}

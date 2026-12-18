@@ -32,7 +32,7 @@ def find_backups():
         if (re.fullmatch(r"VanessaVPNPanel-\d{8}-\d{6}\.zip", path.name)
                 and not path.is_symlink() and path.is_file() and zipfile.is_zipfile(path)):
             with zipfile.ZipFile(path) as archive:
-                if {"data/users.db", "compose.yaml", "images.tar"} <= set(archive.namelist()):
+                if {"data/users.db", "images.tar"} <= set(archive.namelist()) and ({"docker-compose.yml","compose.yaml"} & set(archive.namelist())):
                     yield path
 
 
@@ -45,10 +45,12 @@ def confirm(prompt):
 
 
 target = Path("/opt/VanessaVPNPanel")
-compose = target / "compose.yaml"
+compose = target / "docker-compose.yml"
+if not compose.is_file():
+    compose = target / "compose.yaml"
 if (target.resolve() != target or compose.is_symlink() or not compose.is_file()
         or "name: vanessavpnpanel" not in compose.read_text().splitlines()
-        or not (target / "app.py").is_file()):
+        or not ((target / "app.py").is_file() or (target / "data/users.db").is_file())):
     raise SystemExit(f"No matching VanessaVPNPanel installation at {target}.")
 lock = os.open(target, os.O_RDONLY | os.O_DIRECTORY)
 try:
@@ -84,7 +86,7 @@ if shutil.which("docker"):
     images = subprocess.check_output(["docker", "image", "ls", "--format",
                                       "{{.Repository}}:{{.Tag}}"], text=True)
     for image in images.splitlines():
-        if re.fullmatch(r"vanessavpnpanel/(panel|vpn|edge):[\w.-]+", image):
+        if re.fullmatch(r"(?:ghcr.io/danialsaebi/)?vanessavpnpanel/(panel|vpn|edge):[\w.-]+", image):
             if subprocess.call(["docker", "image", "rm", image]):
                 print(f"Could not remove image {image}.")
 else:
@@ -95,7 +97,7 @@ if unit.is_file() and "VanessaVPNPanel release requests" in unit.read_text():
     unit.unlink()
     unit.with_name("vanessa-update@.service").unlink(missing_ok=True)
     subprocess.run(["systemctl", "daemon-reload"], check=True)
-    for directory, files in [("/usr/local/lib/vanessa", ("up.sh", "releases.py", "update-worker.py")),
+    for directory, files in [("/usr/local/lib/vanessa", ("up.sh", "menu.sh", "releases.py", "update-worker.py")),
                              ("/var/lib/vanessa-updates", ("lock", "status", "status.tmp"))]:
         for filename in files:
             (Path(directory) / filename).unlink(missing_ok=True)

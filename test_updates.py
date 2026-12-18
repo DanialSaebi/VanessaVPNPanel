@@ -25,10 +25,9 @@ class UpdateTests(unittest.TestCase):
             sock.assert_not_called()
 
     def test_pinned_release(self):
-        for name in ['get.sh', 'up.sh']:
-            script = Path(name).read_text()
-            select = script[script.index('  if [ "${1:-}" = --version ]; then'):script.index('  echo "Downloading')]
-            for value in ['v1.7.0', '1.8.0', '1.7.0;echo', '1.7.0\n1.7.0', '1.7.0-rc', '1.7.0']:
-                result = subprocess.run(['sh', '-ec', 'curl() { echo 1.7.0; }\n'+select,
-                                         'test', '--version', value], capture_output=True)
-                self.assertEqual(result.returncode == 0, value in ('v1.7.0', '1.7.0'))
+        script = Path('menu.sh').read_text()
+        select = script[script.index('select_version() {'):script.index('bundle() {')]
+        for value in ['v1.9.0', '1.8.2', '1.9.0;echo', '1.9.0\n1.9.0', '1.9.0-rc', '1.10.0']:
+            result = subprocess.run(['sh', '-ec', select + 'select_version "$1"',
+                                     'test', value], capture_output=True)
+            self.assertEqual(result.returncode == 0, value in ('v1.9.0', '1.10.0'))
