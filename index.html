@@ -1549,6 +1549,36 @@
         padding: 13px;
       }
     }
+    #sync b {
+      color: var(--mint);
+    }
+    .pulse {
+      height: 8px;
+      width: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: signal 1.65s ease-out infinite;
+    }
+    @keyframes signal {
+      from {
+        box-shadow: 0 0 0 0 #52eac38a;
+      }
+      to {
+        box-shadow: 0 0 0 7px transparent;
+        opacity: 0.55;
+      }
+    }
+    #sync.failed .pulse {
+      animation: none;
+    }
+    #sync.failed b {
+      color: var(--red);
+    }
+    @media (max-width: 440px) {
+      #updated {
+        display: none;
+      }
+    }
   </style>
   <body>
     <div id="boot">
@@ -1637,7 +1667,8 @@
             onclick="refresh()"
             aria-label="Refresh dashboard"
           >
-            <span id="updated"></span><i data-icon="reset"></i>
+            <span id="updated"></span><i class="pulse"></i
+            ><b id="liveLabel">Live</b>
           </button>
         </header>
         <div class="workspace">
@@ -1664,14 +1695,14 @@
               </div>
             </section>
             <div class="metrics">
-              <a href="#users" class="card metric">
+              <a href="users" class="card metric">
                 <div>
                   <div class="row"><i data-icon="users"></i>Total users</div>
                   <strong id="total"></strong>
                 </div>
                 <div class="faces" id="faces" aria-hidden="true"></div>
               </a>
-              <a href="#users" id="onlineLink" class="card metric">
+              <a href="users" id="onlineLink" class="card metric">
                 <div>
                   <div class="row"><i data-icon="activity"></i>Connected</div>
                   <strong id="active"></strong>
@@ -1705,7 +1736,7 @@
               <section class="card">
                 <div class="panelHead row between">
                   <h2>Recent connections</h2>
-                  <a href="#users" class="flat"
+                  <a href="users" class="flat"
                     >View users <i data-icon="arrow"></i
                   ></a>
                 </div>
@@ -1714,21 +1745,21 @@
               <section class="card">
                 <div class="panelHead"><h2>Network</h2></div>
                 <div class="links">
-                  <a href="#inbounds"
+                  <a href="inbounds"
                     ><i class="ico" data-icon="incoming"></i>
                     <div class="grow">
                       <small>Inbounds</small><b id="listeners"></b>
                     </div>
                     <i data-icon="chevron"></i
                   ></a>
-                  <a href="#outbounds"
+                  <a href="outbounds"
                     ><i class="ico" data-icon="outgoing"></i>
                     <div class="grow">
                       <small>Default outbound</small><b id="target"></b>
                     </div>
                     <i data-icon="chevron"></i
                   ></a>
-                  <a href="#dns"
+                  <a href="dns"
                     ><i class="ico" data-icon="globe"></i>
                     <div class="grow">
                       <small>DNS servers</small><b id="resolvers"></b>
@@ -2148,7 +2179,43 @@
             return;
           }
           if (!res.ok) throw Error();
+          const prior = state;
           state = await res.json();
+          if (current && prior && !dirty && !$("modal").open) {
+            if (
+              ["inbounds", "outbounds", "rules", "dns", "profile"].includes(
+                current,
+              ) &&
+              prior.revision !== state.revision
+            )
+              openPage();
+            if (current === "subscriptions") {
+              const select = $("subscriber");
+              if (
+                select &&
+                !select.disabled &&
+                JSON.stringify(
+                  prior.users.map((u) => [u.username, u.can_share]),
+                ) !==
+                  JSON.stringify(
+                    state.users.map((u) => [u.username, u.can_share]),
+                  )
+              ) {
+                const keep = select.value;
+                select.replaceChildren(
+                  new Option("Select a user", ""),
+                  ...state.users.map((u) => new Option(u.username, u.username)),
+                );
+                select.value = keep;
+                if (
+                  select.value !== keep ||
+                  prior.users.find((u) => u.username === keep)?.can_share !==
+                    state.users.find((u) => u.username === keep)?.can_share
+                )
+                  select.onchange();
+              }
+            }
+          }
           $("boot").hidden = true;
           $("login").hidden = true;
           $("main").hidden = false;
@@ -2164,9 +2231,10 @@
             "en-GB",
             { timeZone: tehran },
           );
+          $("liveLabel").textContent = "Live";
           $("sync").classList.remove("failed");
           $("sync").title =
-            "Updated " + updated + " · Every 4s · Click to refresh";
+            "Updated " + updated + " · Every 5s · Click to refresh";
           $("sync").setAttribute("aria-label", $("sync").title);
           $("updated").textContent = "Updated " + updated;
           $("active").textContent = state.up
@@ -2184,6 +2252,7 @@
           $("status").className = "chip bad";
           $("status").textContent = "Connection lost";
           $("updated").textContent = "Connection lost";
+          $("liveLabel").textContent = "Offline";
           $("sync").classList.add("failed");
           $("sync").title = "Connection lost · Click to retry";
           $("sync").setAttribute("aria-label", $("sync").title);
@@ -2195,7 +2264,7 @@
           }
         } finally {
           busy = false;
-          if ($("login").hidden) pollTimer = setTimeout(refresh, 4000);
+          if ($("login").hidden) pollTimer = setTimeout(refresh, 5000);
         }
       }
       function statusOf(r) {
@@ -2236,6 +2305,13 @@
           previousRows = html;
         }
       }
+      const aliases = {
+        profile: "settings",
+        rules: "routing",
+        admin: "security",
+        path: "panel-path",
+      };
+      const slug = (id) => aliases[id] || id;
       const pages = {
         overview: ["Workspace", "Overview", "dashboard"],
         users: ["Workspace", "Users", "users"],
@@ -2244,7 +2320,7 @@
         outbounds: ["Network", "Outbounds", "outgoing"],
         rules: ["Network", "Routing table", "route"],
         dns: ["Network", "DNS", "globe"],
-        profile: ["Network", "VPN profile", "file"],
+        profile: ["Administration", "Settings", "settings"],
         path: ["Administration", "Panel path", "panel"],
         admin: ["Administration", "Security", "lock"],
       };
@@ -2261,7 +2337,7 @@
         }
         $("pages").insertAdjacentHTML(
           "beforeend",
-          `<a href="#${id}">${icon(glyph)}${title}</a>`,
+          `<a href="${slug(id)}">${icon(glyph)}${title}</a>`,
         );
       }
       function drawer(show) {
@@ -2309,10 +2385,16 @@
       });
       function openPage() {
         if (!state) return;
-        const hash = location.hash.slice(1);
-        const next = Object.hasOwn(pages, hash) ? hash : "overview";
+        const old = location.hash.slice(1);
+        const next = Object.hasOwn(pages, old)
+          ? old
+          : Object.keys(pages).find(
+              (id) => state.path + slug(id) === location.pathname,
+            ) || "overview";
+        if (location.hash || location.pathname === state.path)
+          history.replaceState(null, "", state.path + slug(next));
         if (dirty && !confirm("Discard your unsaved changes?")) {
-          history.replaceState(null, "", "#" + current);
+          history.replaceState(null, "", state.path + slug(current));
           return;
         }
         dirty = false;
@@ -2324,7 +2406,8 @@
         $("crumb").textContent = $("pageName").textContent = title;
         $("group").textContent = category;
         for (const a of $("pages").querySelectorAll("a")) {
-          if (a.hash === "#" + next) a.setAttribute("aria-current", "page");
+          if (a.pathname === state.path + slug(next))
+            a.setAttribute("aria-current", "page");
           else a.removeAttribute("aria-current");
         }
         $("overview").hidden = next !== "overview";
@@ -2354,7 +2437,26 @@
       $("onlineLink").onclick = (e) => {
         onlineOnly = !e.metaKey && !e.ctrlKey;
       };
-      window.addEventListener("hashchange", openPage);
+      function visit(path) {
+        history.pushState(null, "", state.path + path);
+        openPage();
+      }
+      $("main").addEventListener("click", (e) => {
+        const a = e.target.closest("a[href]");
+        if (
+          !a ||
+          e.defaultPrevented ||
+          e.metaKey ||
+          e.ctrlKey ||
+          e.shiftKey ||
+          e.altKey ||
+          e.button !== 0
+        )
+          return;
+        e.preventDefault();
+        visit(a.getAttribute("href"));
+      });
+      window.addEventListener("popstate", openPage);
 
       function avatar(name) {
         const colors = ["purple", "sea", "gold", "blue", "rose"];
@@ -2441,7 +2543,7 @@
         }
         if (op === "subscription") {
           selectedUser = name;
-          location.hash = "subscriptions";
+          visit("subscriptions");
           return;
         }
         if (op === "profile") return downloadProfile(r);
@@ -2492,7 +2594,7 @@
             if (full) dirty = false;
             if (op === "path")
               return location.replace(
-                location.origin + normalized(d.path) + "#path",
+                location.origin + normalized(d.path) + "panel-path",
               );
             if (op === "admin") return location.reload();
             if (e.submitter.isConnected) closeDialog();
@@ -2574,7 +2676,7 @@
           r ? "Edit user" : "Add user",
           `
  <label>Username<input required name="name" pattern="[a-zA-Z0-9_\\-]{1,32}" value="${esc(r?.username || "")}" autocomplete="off" ${r ? "readonly" : ""}></label>
- <label>${r ? "New password (optional)" : "Password"}<input type="password" name="password" minlength="10" maxlength="100" placeholder="10+ ASCII characters, no spaces" autocomplete="new-password" ${r ? "" : "required"}></label>
+ <label>${r ? "VPN password (optional, revokes full links)" : "Password"}<input type="password" name="password" minlength="10" maxlength="100" placeholder="10+ ASCII characters, no spaces" autocomplete="new-password" ${r ? "" : "required"}></label>
  <label>Inbound access</label>
  ${Object.entries(state.inbounds)
    .map(
@@ -2634,13 +2736,23 @@
         editor.innerHTML = `<section class="card sheet"><div class="intro"><h2>Private account link</h2>
  <p>Anyone with the link can see usage, limits and expiry. Creating a link replaces the previous one.</p></div>
  <div class="fields"><label>User<select id="subscriber" required><option value="">Select a user</option>${options}</select></label>
+ <label class="member"><input id="shareAccess" type="checkbox">Include VPN password and OpenVPN downloads</label>
+ <small id="accessNote"></small>
  <label>Account URL<input id="subUrl" readonly placeholder="Create a link to share"></label>
  <div class="row actions"><button type="button" class="flat bad" id="revoke">Revoke</button>
  <button type="button" id="copySub" disabled>Copy</button>
  <button type="submit" class="primary" id="issue">Create link</button></div><p id="err" role="status"></p></div></section>`;
         const field = $("subUrl"),
           pick = $("subscriber");
+        const access = $("shareAccess");
         pick.onchange = () => {
+          access.checked = false;
+          access.disabled = !state.users.find((u) => u.username === pick.value)
+            ?.can_share;
+          $("accessNote").textContent =
+            pick.value && access.disabled
+              ? "Save the VPN password in Edit user to enable credential sharing."
+              : "Anyone with a full link can sign in as this user. Share it privately.";
           field.value = "";
           $("err").textContent = "";
           $("copySub").disabled = true;
@@ -2660,7 +2772,7 @@
             const response = await fetch("subscription", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name, revoke }),
+              body: JSON.stringify({ name, revoke, access: access.checked }),
             });
             if (!response.ok) throw Error();
             field.value = (await response.json()).url;
@@ -2778,7 +2890,7 @@
             "Changing server addresses reconnects users. Encrypted DNS follows the routing table.",
           ],
           profile: [
-            "OpenVPN download",
+            "OpenVPN profile settings",
             "The profile includes the shared client certificate. Each user signs in with their own credentials.",
           ],
         }[section];
@@ -2931,7 +3043,13 @@
                 "Settings have changed or could not be verified. Discard and reload before saving.";
               return;
             }
-            await post("change", { op: "config", ...out }, e.submitter);
+            await post(
+              "change",
+              section === "profile"
+                ? { op: "filename", filename: out.filename }
+                : { op: "config", ...out },
+              e.submitter,
+            );
             if (entries.isConnected) {
               dirty = false;
               openPage();

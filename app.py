@@ -1,7 +1,7 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from routing import settings,compile_policy,check
-import html
+from cryptography.fernet import Fernet, InvalidToken
 import os,json,time,sqlite3,secrets,hashlib,hmac,threading,socket,re,subprocess
 from pathlib import Path
 
@@ -36,6 +36,15 @@ if 'ports' not in columns:
     sql("alter table users add column ports text not null default '8443'")
 if 'subscription' not in columns:
     sql('alter table users add column subscription text')
+for column,kind in [('vpn_secret','blob'),('share_access','integer not null default 0')]:
+    if column not in columns:
+        sql(f'alter table users add column {column} {kind}')
+keyfile=Path('subscription.key')
+if not keyfile.exists():
+    if sql('select 1 from users where vpn_secret is not null limit 1'):
+        raise RuntimeError('Restore subscription.key from backup')
+    write(str(keyfile),Fernet.generate_key().decode())
+vault=Fernet(keyfile.read_bytes())
 sql('create unique index if not exists user_sub on users(subscription)')
 
 def panel_path():
@@ -137,6 +146,12 @@ def change(d):
         Path('initial').unlink(missing_ok=True)
         sessions.clear()
         return
+    if op=='filename':
+        cfg=settings()
+        check(re.fullmatch(r'[A-Za-z0-9_-][A-Za-z0-9_. -]{0,62}', d['filename']))
+        cfg['filename']=d['filename']
+        write('settings',json.dumps(cfg))
+        return
     if op=='config':
         prev=settings()
         cfg={key:d[key] for key in ('outbounds','rules','inbounds','dns','dnsRoute','filename')}
@@ -172,16 +187,20 @@ def change(d):
             hashed=subprocess.check_output(['openssl','passwd','-6','-stdin'],input=pw.encode()).decode().strip()
         if op=='add':
             check(pw)
-            sql('insert into users(username,pass,vol_limit,expire_ts,created_ts,duration_days,ports) values(?,?,?,?,?,?,?)',name,hashed,limit,exp,int(time.time()),days,ports)
+            sql('insert into users(username,pass,vol_limit,expire_ts,created_ts,duration_days,ports,vpn_secret) values(?,?,?,?,?,?,?,?)',name,hashed,limit,exp,int(time.time()),days,ports,vault.encrypt(pw.encode()))
         else:
             previous=sql('select ports from users where username=?',name)[0]['ports']
-            sql("""update users set ports=?,pass=coalesce(?,pass), vol_limit=?, duration_days=?,
+            sql("""update users set ports=?,pass=coalesce(?,pass),
+                   vpn_secret=coalesce(?,vpn_secret),
+                   subscription=case when ? and share_access then null else subscription end, vol_limit=?, duration_days=?,
                    activated_ts=case when ?=0 then 0 else activated_ts end,
                    expire_ts=case when ?>0 and activated_ts>0 then activated_ts+?*86400 else ? end
-                   where username=?""",ports,hashed if pw else None,limit,days,days,days,days,exp,name)
+                   where username=?""",ports,hashed if pw else None,vault.encrypt(pw.encode()) if pw else None,bool(pw),limit,days,days,days,days,exp,name)
             if not pw and previous==ports:return
     else:check(op=='kick')
     if op in ('delete','edit','kick'):manage('kill '+name)
+PAGES={'overview','users','subscriptions','inbounds','outbounds','routing','dns','settings','panel-path','security'}
+
 class Handler(BaseHTTPRequestHandler):
     timeout=8
     def log_message(self,*a):pass
@@ -191,6 +210,7 @@ class Handler(BaseHTTPRequestHandler):
         if mime=='application/x-openvpn-profile':
             self.send_header('Content-Disposition',f'attachment; filename="{settings()["filename"]}.ovpn"')
         self.send_header('Cache-Control','no-store')
+        self.send_header('Referrer-Policy','no-referrer')
         self.send_header('X-Frame-Options','DENY')
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
@@ -218,34 +238,46 @@ class Handler(BaseHTTPRequestHandler):
         path=self.path.partition('?')[0]
         if path in ('/favicon.svg','/favicon.ico'):
             return self.send('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="#090d12"/><path fill="#66f3ca" d="M2 5h10l10 18-5 11Z"/><path fill="#2fc69f" d="M18 37 29 5h9L23 37Z"/><path fill="#abffe7" d="M16 5h9l-4 10Z"/></svg>',mime='image/svg+xml')
-        if re.fullmatch('/sub/[A-Za-z0-9_-]{43}',path):
-            rows=sql('select username,vol_limit,vol_used,expire_ts,duration_days,ports from users where subscription=?',
-                     hashlib.sha256(path[5:].encode()).hexdigest())
+        match=re.fullmatch(r'/sub/([A-Za-z0-9_-]{43})(?:/(status|password|profile/([0-9]{4})))?',path)
+        if match:
+            token,action,port=match.groups()
+            rows=sql("""select username,vol_limit,vol_used,expire_ts,duration_days,ports,
+                     share_access,vpn_secret,last_connect from users where subscription=?""",
+                     hashlib.sha256(token.encode()).hexdigest())
             if not rows:return self.send({},404)
+            if not action:return self.send(Path('/account.html').read_text(),mime='text/html; charset=utf-8')
             r=rows[0]
             online,healthy=live()
             n=online.get(r['username'],0)
-            used=f"{(r['vol_used']+n)/2**30:.3f} GiB"
-            limit=f"{r['vol_limit']/2**30:g} GiB" if r['vol_limit'] else 'Unlimited'
-            expiry=datetime.fromtimestamp(r['expire_ts'],TEHRAN).strftime('%Y-%m-%d %H:%M Tehran') if r['expire_ts'] else (f"{r['duration_days']} days from first connection" if r['duration_days'] else 'Unlimited')
-            status='Suspended' if not r['ports'] else 'Limited or expired' if blocked(r,n) else ('Online' if r['username'] in online else 'Available' if healthy else 'Status unavailable')
-            return self.send(f"""<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content=noindex><meta name=referrer content=no-referrer><title>VPN account</title>
-<style>body{{background:#090d12;color:#e4edf5;font:16px/1.7 system-ui;margin:10vh auto;padding:24px;max-width:440px}}strong{{color:#61ecc5}}p{{border-top:1px solid #25303b;padding-top:16px}}</style>
-<strong>VanessaVPN</strong><h1>{html.escape(r['username'])}</h1>{status}<p>Traffic used<br><strong>{used} / {limit}</strong><p>Expiry<br><strong>{expiry}</strong>""",mime='text/html; charset=utf-8')
+            cfg=settings()
+            allowed={k:v for k,v in cfg['inbounds'].items() if k in r['ports'].split(',')}
+            enabled=bool(r['share_access'] and allowed and not blocked(r,n))
+            if action=='password':
+                if not enabled or not r['vpn_secret']:return self.send({},403)
+                try:return self.send(dict(password=vault.decrypt(r['vpn_secret']).decode()))
+                except InvalidToken:return self.send({},403)
+            if port:
+                if not enabled or port not in allowed:return self.send({},403)
+                return self.send(profile(port),mime='application/x-openvpn-profile')
+            status='Suspended' if not allowed else 'Expired' if r['expire_ts'] and r['expire_ts']<=time.time() else 'Quota reached' if blocked(r,n) else ('Online' if r['username'] in online else 'Available' if healthy else 'Status unavailable')
+            return self.send(dict(username=r['username'],status=status,used=r['vol_used']+n,
+                                  limit=r['vol_limit'],expiry=r['expire_ts'],days=r['duration_days'],
+                                  last=r['last_connect'],filename=cfg['filename'],ports=allowed if enabled else {}))
         if not self.route():return
-        if self.path=='/':return self.send(Path('/index.html').read_text(),mime='text/html; charset=utf-8')
+        if self.path=='/' or self.path[1:] in PAGES:return self.send(Path('/index.html').read_text(),mime='text/html; charset=utf-8')
         if sessions.get(self.token(),0)<time.time():return self.send({},401)
         if self.path=='/connection':
             return self.send(settings())
         if self.path!='/state':return self.send({},404)
         online,healthy=live()
-        users=sql('select username,vol_limit,vol_used,expire_ts,duration_days,activated_ts,last_connect,last_ip,ports from users order by username')
+        users=sql('select username,vol_limit,vol_used,expire_ts,duration_days,activated_ts,last_connect,last_ip,ports,vpn_secret is not null as can_share from users order by username')
         for r in users:
             n=(online or {}).get(r['username'])
             r['active']=n is not None
             r['blocked']=bool(blocked(r,n or 0))
             r['vol_used']+=n or 0
         cfg=settings()
+        cfg['revision']=str(Path('settings').stat().st_mtime_ns)
         del cfg['outbounds'],cfg['rules']
         self.send(dict(**cfg,path=panel_path()+"/",now=int(time.time()),domain=domain,users=users,up=healthy,initial=Path('initial').exists()))
     def do_POST(self):
@@ -278,7 +310,8 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path=='/subscription':
                     token=secrets.token_urlsafe(32)
                     key=None if d.get('revoke') else hashlib.sha256(token.encode()).hexdigest()
-                    check(sql('update users set subscription=? where username=? returning username',key,d['name']))
+                    access=bool(key and d.get('access') is True)
+                    check(sql('update users set subscription=?,share_access=? where username=? and (not ? or vpn_secret is not null) returning username',key,access,d['name'],access))
                     return self.send(dict(url=f'https://{domain}:9443/sub/{token}' if key else ''))
                 if self.path=='/logout':
                     sessions.pop(self.token(),None)

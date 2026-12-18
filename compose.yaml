@@ -19,12 +19,12 @@ services:
   panel:
     <<: *default
     container_name: openvpn-gateway-panel
-    image: openvpn-gateway/panel:1.2.0
+    image: openvpn-gateway/panel:1.4.0
     build: {context: ., dockerfile: Panel}
     environment:
       TZ: Asia/Tehran
       DOMAIN: ${DOMAIN}
-    volumes: ["./data:/data","./routing.py:/routing.py:ro","./app.py:/app.py:ro","./index.html:/index.html:ro","./xray:/xray:ro"]
+    volumes: ["./data:/data","./routing.py:/routing.py:ro","./app.py:/app.py:ro","./index.html:/index.html:ro","./account.html:/account.html:ro","./xray:/xray:ro"]
     command: python -u /app.py
   openvpn:
     <<: *default

@@ -1,6 +1,6 @@
 # VanessaVPN
 
-An English-language admin panel for an OpenVPN gateway with multiple VLESS outbounds. The dashboard refreshes every four seconds while the tab is visible. The interface uses inline SVG and system fonts and makes no requests to external asset providers.
+An English-language admin panel for an OpenVPN gateway with multiple VLESS outbounds. The dashboard refreshes every five seconds while the tab is visible. The interface uses inline SVG and system fonts and makes no requests to external asset providers.
 
 ![VanessaVPN dashboard with sample accounts](docs/dashboard.png)
 
@@ -17,9 +17,16 @@ An English-language admin panel for an OpenVPN gateway with multiple VLESS outbo
 - Open **Inbounds** to enable listeners on TCP ports 8443–8450. Allow the chosen ports in the host firewall. Existing accounts start on 8443. Select one or more memberships under **Edit user**. Clearing all suspends access. Download a profile for each enabled port. Quotas aggregate sessions across ports.
 - In **Routing table**, add rules in priority order. Select an inbound or all inbounds, then a destination and outbound. The first match wins. Domain entries include subdomains and depend on visible hostnames in HTTP, TLS or QUIC. Encrypted hostnames may require IP rules. Use separate Iranian sites and Iranian IP rules to cover both.
 - Run `sh update-iran.sh` from the host with curl and Python 3 to install or refresh [Iran Hosted Domains](https://github.com/bootmortis/iran-hosted-domains) and [IPdeny IPv4 ranges](https://www.ipdeny.com/ipblocks/data/aggregated/ir-aggregated.zone). Save routing again to apply updates. Lists are snapshots and may be incomplete.
-- In **DNS**, select resolver IPs and optionally route TCP/UDP port 53 before all other rules. Encrypted DNS follows the regular table. Use **VPN profile** to set a download filename without the extension. Changing DNS addresses or listener ports reconnects users.
-- Use **Subscriptions** or select **Subscription link** in a user row to create or revoke a private account status page. Anyone with the URL can view that account's usage and expiry. Creating a replacement invalidates the old URL. The server stores only a hash of the token.
+- In **DNS**, select resolver IPs and optionally route TCP/UDP port 53 before all other rules. Encrypted DNS follows the regular table. Use **Settings** to set a download filename without the extension. Changing DNS addresses or listener ports reconnects users.
+- Use **Subscriptions** or select **Subscription link** in a user row to create or revoke a private account status page. Anyone with the URL can view that account's usage and expiry. Creating a replacement invalidates the old URL. The server stores only a hash of the token. Existing links remain status-only. When creating a new link, **Include VPN password and OpenVPN downloads** gives anyone with the link access to the account credentials and profiles for assigned ports. Revoke a leaked link and change the VPN password. Password edits invalidate full-access links.
+- New and updated VPN passwords are also encrypted with a Fernet key at `data/subscription.key`. Keep that key private and back it up with the database. Older password hashes cannot be reversed. Re-enter the password in **Edit user** before issuing a full link. Suspended, expired or over-quota accounts cannot fetch credentials or profiles.
 - Keep the data and TLS directories, transfer archives, private keys, and environment files outside Git. Test policy changes with `python3 -m unittest`.
+
+## Update an existing 1.3 gateway
+
+Run `sh update-panel.sh /opt/openvpn-chain` from a separate checkout on the host. This builds the panel, backs up the old panel files and user database under the current user's home directory, then recreates only the panel. Keep backups private. The host needs Python 3 and Docker Compose. Review local changes to the Compose file before updating.
+
+Sidebar URLs use paths relative to the configured panel prefix, including `/users`, `/routing`, `/subscriptions` and `/settings`. The filename setting applies to admin and subscriber downloads without restarting the proxy.
 
 ## Deployment scope
 
