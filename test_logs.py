@@ -11,7 +11,7 @@ class LogTest(unittest.TestCase):
     def test_summary(self):
         raw = [
             line("panel-1", "INFO | Panel ready"),
-            line("openvpn-gateway-vpn", "Xray 26.10.31 started"),
+            line("VanessaVPNPanel-vpn", "Xray 26.10.31 started"),
             line("openvpn-1", "Initialization Sequence Completed"),
             line("edge-1", '{"level":"info","msg":"serving initial configuration"}'),
         ]

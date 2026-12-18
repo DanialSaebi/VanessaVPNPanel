@@ -54,3 +54,22 @@ class PolicyTest(unittest.TestCase):
         self.assertEqual(config['outbounds'], [
             dict(tag='default',protocol='blackhole',settings={})])
         self.assertEqual(self.cfg['target'], 'No outbound configured')
+
+    def test_domain_group(self):
+        self.assertEqual(len(self.cfg['groups']), 4)
+        self.cfg['rules'] = [dict(kind='group:Music', port='', tag='second')]
+        config, _ = compile_policy(self.cfg)
+        rule = config['routing']['rules'][0]
+        self.assertIn('domain:spotify.com', rule['domain'])
+        self.assertEqual(rule['outboundTag'], 'second')
+        self.cfg['groups'] = [dict(name='Music', domains='Example.org, example.org\nexample.net')]
+        config, _ = compile_policy(self.cfg)
+        self.assertEqual(config['routing']['rules'][0]['domain'],
+                         ['domain:example.org', 'domain:example.net'])
+
+    def test_invalid_group(self):
+        self.cfg['rules'] = [dict(kind='group:Music', port='', tag='default')]
+        for groups in ([], [dict(name='Music', domains='https://example.com')],
+                       [dict(name='Music', domains='example.com')]*2):
+            with self.assertRaises(ValueError):
+                compile_policy({**self.cfg, 'groups': groups})

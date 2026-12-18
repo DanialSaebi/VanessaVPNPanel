@@ -1,4 +1,4 @@
-name: openvpn-chain
+name: vanessavpnpanel
 x-default: &default
   restart: unless-stopped
   logging:
@@ -10,8 +10,8 @@ x-default: &default
 services:
   edge:
     <<: *default
-    container_name: openvpn-gateway-edge
-    image: caddy:2.11.9-alpine
+    container_name: VanessaVPNPanel-edge
+    image: vanessavpnpanel/edge:2.11.9
     entrypoint: ["/bin/sh","/edge.sh"]
     environment:
       DOMAIN: ${DOMAIN:?Set DOMAIN}
@@ -20,8 +20,8 @@ services:
     volumes: ["./tls:/data","./edge.sh:/edge.sh:ro","./files/events.awk:/events.awk:ro","./Caddyfile:/etc/caddy/Caddyfile:ro"]
   panel:
     <<: *default
-    container_name: openvpn-gateway-panel
-    image: openvpn-gateway/panel:1.4.0
+    container_name: VanessaVPNPanel-panel
+    image: vanessavpnpanel/panel:1.6.0
     build: {context: ., dockerfile: Panel}
     environment:
       TZ: Asia/Tehran
@@ -32,8 +32,8 @@ services:
     command: python -u /app.py
   openvpn:
     <<: *default
-    container_name: openvpn-gateway-vpn
-    image: openvpn-gateway/vpn:1.5.0
+    container_name: VanessaVPNPanel-vpn
+    image: vanessavpnpanel/vpn:1.6.0
     build: .
     environment:
       TZ: "IRST-3:30"

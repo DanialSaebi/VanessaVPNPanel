@@ -3,7 +3,8 @@
 set -eu
 umask 077
 src=$(cd "$(dirname "$0")" && pwd)
-cd "${1:-/opt/openvpn-chain}"
+sh "$src/bootstrap.sh"
+cd "${1:-/opt/VanessaVPNPanel}"
 test -f data/users.db && test -f data/settings && test -f .env || {
   echo "Expected an initialized gateway directory" >&2
   exit 1
@@ -13,10 +14,10 @@ mkdir -p files
 cp "$src/edge.sh" edge.sh
 cp "$src/files/events.awk" files/events.awk
 # Build before touching live files. The existing VPN and edge keep running.
-docker build -t openvpn-gateway/panel:1.4.0 -f "$src/Panel" "$src"
+sh "$src/build.sh" panel
 backup=$(mktemp -d "$HOME/vanessa-panel-backup.XXXXXXXX")
 echo "Backup directory: $backup"
-for file in Panel app.py routing.py index.html account.html logs.py compose.yaml; do
+for file in Panel requirements.txt packages.sh build.sh bootstrap.sh app.py routing.py index.html account.html logs.py compose.yaml; do
   if [ -f "$file" ]; then cp -p "$file" "$backup/"; fi
 done
 cp -p data/settings "$backup/"
@@ -27,7 +28,7 @@ with sqlite3.connect("file:data/users.db?mode=ro",uri=True) as db,sqlite3.connec
     db.backup(out)
     assert out.execute("pragma integrity_check").fetchone()[0]=="ok"
 PY
-for file in Panel app.py routing.py index.html account.html logs.py compose.yaml; do
+for file in Panel requirements.txt packages.sh build.sh bootstrap.sh app.py routing.py index.html account.html logs.py compose.yaml; do
   install -m 600 "$src/$file" "$file.new"
   mv "$file.new" "$file"
 done

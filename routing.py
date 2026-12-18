@@ -12,11 +12,20 @@ def check(ok):
         raise ValueError('Invalid gateway setting')
 
 
+DEFAULT_GROUPS = {
+    'AI': 'chatgpt.com,openai.com,oaistatic.com,oaiusercontent.com,oaistatsig.com,claude.ai,anthropic.com,gemini.google.com,aistudio.google.com,generativelanguage.googleapis.com,notebooklm.google.com,perplexity.ai,grok.com,x.ai,deepseek.com,poe.com,character.ai,elevenlabs.io,midjourney.com,suno.com',
+    'Music': 'spotify.com,scdn.co,spotifycdn.com,spotifycdn.net,spoti.fi,tospotify.com,soundcloud.com,sndcdn.com',
+    'Development': 'cursor.com,cursor.sh,cursorapi.com,githubcopilot.com,copilot.microsoft.com,windsurf.com,codeium.com,replit.com,vercel.com,lovable.dev,bolt.new',
+    'Design and media': 'canva.com,figma.com,adobe.com,behance.net,runwayml.com,leonardo.ai,heygen.com,capcut.com',
+}
+
+
 def settings():
     cfg = json.loads(Path('settings').read_text())
     if 'link' in cfg:
         cfg['outbounds'] = [{'tag': 'default', 'link': cfg.pop('link')}]
         cfg.update(inbounds={'8443': 'Main'}, rules=[], dnsRoute='', filename='VanessaVPN')
+    cfg.setdefault('groups', [dict(name=name, domains=domains) for name, domains in DEFAULT_GROUPS.items()])
     return cfg
 
 
@@ -74,6 +83,13 @@ def compile_policy(cfg):
     else:
         peer = outs[0]['settings']['vnext'][0]
         cfg['target'] = f"{peer['address']}:{peer['port']}"
+    groups = {}
+    for group in cfg.get('groups', []):
+        name = group['name']
+        check(re.fullmatch(r'[\w -]{1,48}', name) and name.strip() and name not in groups)
+        domains = [site(v) for v in re.split(r'[,\s]+', group['domains'].strip()) if v]
+        check(domains and all('.' in d for d in domains))
+        groups[name] = list(dict.fromkeys(domains))
     rules = []
     if cfg['dnsRoute']:
         check(cfg['dnsRoute'] in tags)
@@ -85,7 +101,10 @@ def compile_policy(cfg):
         rule = dict(type='field', outboundTag=tag)
         if port:
             rule['source'] = [f'10.{14+int(port)-8443}.0.0/24']
-        if kind in ('iran-ip', 'iran-sites'):
+        if kind.startswith('group:'):
+            check(kind[6:] in groups)
+            rule['domain'] = groups[kind[6:]]
+        elif kind in ('iran-ip', 'iran-sites'):
             if kind not in cache:
                 cache[kind] = iran(kind)
             rule['ip' if kind == 'iran-ip' else 'domain'] = cache[kind]

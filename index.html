@@ -1609,6 +1609,18 @@
     #wizard .primary {
       margin-left: auto;
     }
+    #editor[data-section="groups"] #entries {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(345px, 100%), 1fr));
+      gap: 16px;
+    }
+    #editor[data-section="groups"] textarea {
+      min-height: 180px;
+      line-height: 1.75;
+    }
+    [data-masked] {
+      -webkit-text-security: disc;
+    }
   </style>
   <body>
     <div id="boot">
@@ -1618,7 +1630,7 @@
       </div>
     </div>
     <div id="wizard" hidden>
-      <form class="card" id="onboard" novalidate>
+      <form autocomplete="off" class="card" id="onboard" novalidate>
         <div class="brand"></div>
         <div class="row between">
           <b>Gateway setup</b><span id="counter"></span>
@@ -1634,7 +1646,7 @@
               type="password"
               minlength="14"
               maxlength="128"
-              autocomplete="new-password"
+              autocomplete="off"
           /></label>
           <small>At least 14 characters</small>
           <label
@@ -1642,7 +1654,7 @@
               required
               id="repeatAdmin"
               type="password"
-              autocomplete="new-password"
+              autocomplete="off"
           /></label>
         </fieldset>
         <fieldset hidden>
@@ -1908,14 +1920,36 @@
               <p id="emptyText"></p>
             </div>
           </section>
-          <form id="editor" hidden></form>
+          <form autocomplete="off" id="editor" hidden></form>
         </div>
       </main>
     </div>
-    <dialog id="modal" aria-labelledby="title"><form id="form"></form></dialog>
+    <dialog id="modal" aria-labelledby="title">
+      <form id="form" autocomplete="off"></form>
+    </dialog>
     <div hidden id="toast" role="status"></div>
     <script>
       const $ = (id) => document.getElementById(id);
+      function privateFields(root) {
+        for (const field of root.querySelectorAll(
+          "input:not(#auth input),textarea",
+        )) {
+          field.autocomplete = "off";
+          field.setAttribute("data-1p-ignore", "");
+          field.setAttribute("data-lpignore", "true");
+          field.setAttribute("data-bwignore", "");
+          if (
+            field.type === "password" &&
+            CSS.supports("-webkit-text-security", "disc")
+          ) {
+            field.setAttribute("data-masked", "");
+            field.type = "text";
+            field.spellcheck = false;
+            field.autocapitalize = "off";
+          }
+        }
+      }
+      privateFields(document);
       const shapes = {
         link: "M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2",
         dashboard: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
@@ -2346,9 +2380,14 @@
           $("vpnPort").textContent = state.vpnBase;
           if (current && prior && !dirty && !$("modal").open) {
             if (
-              ["inbounds", "outbounds", "rules", "dns", "profile"].includes(
-                current,
-              ) &&
+              [
+                "inbounds",
+                "outbounds",
+                "groups",
+                "rules",
+                "dns",
+                "profile",
+              ].includes(current) &&
               prior.revision !== state.revision
             )
               openPage();
@@ -2473,6 +2512,7 @@
         }
       }
       const aliases = {
+        groups: "domain-groups",
         profile: "settings",
         rules: "routing",
         admin: "security",
@@ -2485,6 +2525,7 @@
         subscriptions: ["Workspace", "Subscriptions", "link"],
         inbounds: ["Network", "Inbounds", "incoming"],
         outbounds: ["Network", "Outbounds", "outgoing"],
+        groups: ["Network", "Domain groups", "globe"],
         rules: ["Network", "Routing table", "route"],
         dns: ["Network", "DNS", "globe"],
         profile: ["Administration", "Settings", "settings"],
@@ -2532,6 +2573,7 @@
           `<div class="dialogHeader row between"><h2 id="title" tabindex="-1">${esc(title)}</h2>
  <button class="flat" type="button" aria-label="Close" onclick="closeDialog()">${icon("close")}</button></div>` +
           body;
+        privateFields($("form"));
         $("modal").showModal();
         $("title").focus({ preventScroll: true });
         $("modal").scrollTop = 0;
@@ -2843,7 +2885,7 @@
           r ? "Edit user" : "Add user",
           `
  <label>Username<input required name="name" pattern="[a-zA-Z0-9_\\-]{1,32}" value="${esc(r?.username || "")}" autocomplete="off" ${r ? "readonly" : ""}></label>
- <label>${r ? "VPN password (optional, revokes full links)" : "Password"}<input type="password" name="password" minlength="10" maxlength="100" placeholder="10+ ASCII characters, no spaces" autocomplete="new-password" ${r ? "" : "required"}></label>
+ <label>${r ? "VPN password (optional, revokes full links)" : "Password"}<input type="password" name="password" minlength="10" maxlength="100" placeholder="10+ ASCII characters, no spaces" autocomplete="off" ${r ? "" : "required"}></label>
  <label>Inbound access</label>
  ${Object.entries(state.inbounds)
    .map(
@@ -2992,6 +3034,7 @@
     <div class="save"><p class="bad" role="alert" id="err"></p>
     <div class="row"><button type="button" class="flat" id="resetPage">Discard</button>
     <button class="primary" type="submit" disabled>Save changes</button></div></div></div>`;
+        privateFields($("editor"));
         $("resetPage").onclick = () => {
           dirty = false;
           openPage();
@@ -3032,6 +3075,9 @@
         const kinds = {
           sites: "Domains",
           ip: "IPs / CIDRs",
+          ...Object.fromEntries(
+            cfg.groups.map((g) => ["group:" + g.name, "Group · " + g.name]),
+          ),
           "iran-sites": "Iranian sites",
           "iran-ip": "Iranian IPs",
           all: "All traffic",
@@ -3046,6 +3092,11 @@
             "OpenVPN listeners",
             "Assign members in Users. Changing ports reconnects all users.",
             "Add inbound",
+          ],
+          groups: [
+            "Domain groups",
+            "Choose a group under Match in the routing table. Subdomains are included.",
+            "Add group",
           ],
           rules: [
             "Rule priority",
@@ -3080,21 +3131,33 @@
           const remove = fixed
             ? ""
             : `<button type="button" class="flat" title="Remove" aria-label="Remove">${icon("trash")}</button>`;
-          if (section === "outbounds") {
+          if (section === "groups") {
+            const uses = cfg.rules.filter(
+              (rule) => rule.kind === "group:" + item.name,
+            ).length;
+            row.innerHTML = `<div class="row"><i class="ico">${icon("globe")}</i><div class="grow"><b>${esc(item.name || "New group")}</b>
+            <small>${uses} routing rule${uses === 1 ? "" : "s"}</small></div>${uses ? "" : remove}</div>
+            <label>Group name<input name="name" required maxlength="48" ${uses ? "readonly" : ""} value="${esc(item.name || "")}"></label>
+            <label>Domains<textarea name="domains" required spellcheck="false" placeholder="example.org, example.net">${esc((item.domains || "").split(/[,\s]+/).join("\n"))}</textarea></label>`;
+          } else if (section === "outbounds") {
             let host = "";
             try {
               host = new URL(item.link).host;
             } catch {}
             row.innerHTML = `<div class="row"><i class="ico">${icon("outgoing")}</i><div class="grow"><b>${esc(host || "New connection")}</b><small>VLESS · TCP · TLS</small></div>${remove}</div>
       <label>Name<input name="tag" required maxlength="32" value="${esc(item.tag || "")}" ${fixed ? "readonly" : ""} placeholder="e.g. warp"></label>
-      <label>VLESS link<div class="secret"><input type="password" name="link" autocomplete="new-password" spellcheck="false" ${fixed ? "" : "required"} value="${esc(item.link || "")}" placeholder="vless://"><button class="flat" type="button" aria-label="Show link">${icon("eye")}</button></div></label>`;
+      <label>VLESS link<div class="secret"><input type="password" name="link" autocomplete="off" spellcheck="false" ${fixed ? "" : "required"} value="${esc(item.link || "")}" placeholder="vless://"><button class="flat" type="button" aria-label="Show link">${icon("eye")}</button></div></label>`;
             const reveal = row.querySelector(".secret button");
             reveal.onclick = () => {
               const field = row.elements.link;
-              field.type = field.type === "text" ? "password" : "text";
+              const hidden =
+                field.type === "password" || field.hasAttribute("data-masked");
+              if (CSS.supports("-webkit-text-security", "disc"))
+                field.toggleAttribute("data-masked", !hidden);
+              else field.type = hidden ? "text" : "password";
               reveal.setAttribute(
                 "aria-label",
-                field.type === "text" ? "Hide link" : "Show link",
+                hidden ? "Hide link" : "Show link",
               );
               field.focus();
             };
@@ -3145,9 +3208,11 @@
             };
             kind.onchange();
           }
+          privateFields(row);
           entries.append(row);
-          if (!fixed)
-            row.querySelector('[title="Remove"]').onclick = () => {
+          const removeButton = row.querySelector('[title="Remove"]');
+          if (removeButton)
+            removeButton.onclick = () => {
               row.remove();
               markDirty();
             };
@@ -3226,6 +3291,8 @@
           } catch {
             if (entries.isConnected)
               $("err").textContent = {
+                groups:
+                  "Use unique names and valid domains. Remove routing references before deleting a group.",
                 dns: "Check your resolver addresses.",
                 profile:
                   "Use letters, numbers, spaces, periods, underscores and hyphens.",
@@ -3243,7 +3310,7 @@
         show(
           "admin",
           "Admin password",
-          '<label>Current password<input type="password" name="old" autocomplete="current-password" required></label><label>New password<input type="password" name="password" minlength="14" maxlength="128" autocomplete="new-password" required></label><small>Use at least 14 characters. Saving signs out all admin sessions.</small>',
+          '<label>Current password<input type="password" name="old" autocomplete="off" required></label><label>New password<input type="password" name="password" minlength="14" maxlength="128" autocomplete="off" required></label><small>Use at least 14 characters. Saving signs out all admin sessions.</small>',
         );
       }
       refresh();

@@ -204,6 +204,7 @@ def change(d):
     if op=='config':
         prev=settings()
         cfg={key:d[key] for key in ('outbounds','rules','inbounds','dns','dnsRoute','filename')}
+        cfg['groups']=d.get('groups',prev['groups'])
         mode='all' if cfg['dns']!=prev['dns'] or cfg['inbounds'].keys()!=prev['inbounds'].keys() else 'proxy'
         configure(cfg,mode)
         for port in prev['inbounds'].keys()-cfg['inbounds'].keys():
@@ -248,7 +249,7 @@ def change(d):
             if not pw and previous==ports:return
     else:check(op=='kick')
     if op in ('delete','edit','kick'):manage('kill '+name)
-PAGES={'overview','users','subscriptions','inbounds','outbounds','routing','dns','settings','panel-path','security'}
+PAGES={'overview','users','subscriptions','domain-groups','inbounds','outbounds','routing','dns','settings','panel-path','security'}
 
 class PanelServer(ThreadingHTTPServer):
     def handle_error(self,request,client_address):
@@ -334,7 +335,7 @@ class Handler(BaseHTTPRequestHandler):
             r['vol_used']+=n or 0
         cfg=settings()
         cfg['revision']=str(Path('settings').stat().st_mtime_ns)
-        del cfg['outbounds'],cfg['rules']
+        del cfg['outbounds'],cfg['rules'],cfg['groups']
         self.send(dict(**cfg,setup=Path('setup').exists(),vpnBase=vpn_base,path=panel_path()+"/",now=int(time.time()),domain=domain,users=users,up=healthy,initial=Path('initial').exists()))
     def do_POST(self):
         if not self.route():return

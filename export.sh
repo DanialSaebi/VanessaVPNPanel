@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 umask 077
-file="$PWD/../openvpn-$(date +%Y%m%d-%H%M%S).zip"
+file="$PWD/../VanessaVPNPanel-$(date +%Y%m%d-%H%M%S).zip"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 docker image save -o "$tmp/images.tar" $(docker compose config --images)

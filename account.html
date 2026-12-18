@@ -308,11 +308,24 @@
       <div class="split" id="access" hidden>
         <article>
           <h2>Sign-in details</h2>
-          <label><small>Username</small><input readonly id="username" /></label>
+          <label
+            ><small>Username</small
+            ><input
+              autocomplete="off"
+              data-lpignore="true"
+              data-bwignore
+              data-1p-ignore
+              readonly
+              id="username"
+          /></label>
           <label for="password"><small>Password</small></label>
           <div class="pair">
             <input
-              type="password"
+              type="text"
+              autocomplete="off"
+              data-lpignore="true"
+              data-bwignore
+              data-1p-ignore
               id="password"
               readonly
               placeholder="••••••••••"
@@ -375,7 +388,7 @@
     function conceal() {
       clearTimeout(hideTimer);
       $("password").value = "";
-      $("password").type = "password";
+
       $("reveal").textContent = "Show";
     }
     $("reveal").onclick = async () => {

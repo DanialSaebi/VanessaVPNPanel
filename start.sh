@@ -9,5 +9,6 @@ if [ -f images.tar ]; then
  docker load -i images.tar
  docker compose up -d --no-build --pull never
 else
- docker compose up -d --build
+ sh build.sh
+ docker compose up -d --no-build --pull never
 fi

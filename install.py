@@ -32,9 +32,13 @@ def get_xray():
         return
     with tempfile.TemporaryDirectory(dir=".") as tmp:
         archive = Path(tmp, "xray.zip")
-        subprocess.run(["curl", "-fsSL", "--retry", "3", "-o", archive, XRAY], check=True)
-        if hashlib.sha256(archive.read_bytes()).hexdigest() != SHA256:
-            raise SystemExit("Xray checksum mismatch")
+        for prefix in ("", "https://ghfast.top/", "https://gh-proxy.com/"):
+            result = subprocess.run(["curl","-fsSL","--proto","=https","--connect-timeout","12",
+                                     "--max-time","120","--retry","2","-o",archive,prefix+XRAY])
+            if not result.returncode and hashlib.sha256(archive.read_bytes()).hexdigest()==SHA256:
+                break
+        else:
+            raise SystemExit("Unable to download verified Xray archive")
         with zipfile.ZipFile(archive) as z:
             binary = Path(z.extract("xray", tmp))
         binary.chmod(0o755)
@@ -45,7 +49,7 @@ def install():
     os.chdir(Path(__file__).resolve().parent)
     os.umask(0o077)
     if Path(".env").exists() or any(Path("data", f).exists() for f in ("admin", "users.db", "settings")):
-        raise SystemExit("Existing installation. Use docker compose up -d --build")
+        raise SystemExit("Existing installation. Use sh build.sh && docker compose up -d --no-build")
     if platform.machine() != "x86_64" or not Path("/dev/net/tun").exists():
         raise SystemExit("Linux x86_64 and /dev/net/tun required")
     subprocess.run(["docker", "compose", "version"], check=True)
@@ -80,11 +84,11 @@ def install():
     if iran == "y" and subprocess.call(["sh","update-iran.sh"]):
         print("Iran lists unavailable. Retry later with sh update-iran.sh")
     env = dict(os.environ, DOMAIN=domain, PANEL_PORT=str(panel), VPN_BASE=str(base), VPN_RANGE=f"{base}-{base+7}")
-    subprocess.run(["docker","compose","build"], env=env, check=True)
+    subprocess.run(["sh","build.sh"], env=env, check=True)
     Path(".env").write_text(f"DOMAIN={domain}\nPANEL_PORT={panel}\nVPN_BASE={base}\nVPN_RANGE={base}-{base+7}\n")
     prefix = "/"+path if path else ""
     Path("data/panel_path").write_text(prefix)
-    subprocess.run(["docker","compose","up","-d","--no-build"], env=env, check=True)
+    subprocess.run(["docker","compose","up","-d","--no-build","--pull","never"], env=env, check=True)
     for _ in range(60):
         if Path("data/initial").exists() and Path("data/current.json").exists():
             print(f"https://{domain}:{panel}{prefix}/\nUsername: admin")
