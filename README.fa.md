@@ -6,15 +6,15 @@
 
 ## نصب
 
-یک سرور لینوکسی x86_64 با Docker Compose نسخهٔ ۲، Git و TUN لازم است. دامنه را به سرور وصل کنید. پورت ۸۰، پورت پنل و هشت پورت متوالی VPN را برای TCP باز کنید. دستورات زیر را با کاربر root اجرا کنید.
+روی سرور خام Debian 12/13 یا Ubuntu 22.04/24.04 با معماری x86_64 و TUN فعال، دستور زیر را با کاربر root اجرا کنید. دامنه را به سرور وصل کنید و پورت ۸۰، پورت پنل و هشت پورت متوالی VPN را برای TCP باز کنید.
 
 ```sh
-git clone https://github.com/DanialSaebi/VanessaVPNPanel.git /opt/VanessaVPNPanel
-cd /opt/VanessaVPNPanel
-sh install.sh
+apt-get -o Acquire::Retries=3 update && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y git ca-certificates && git clone --depth 1 https://github.com/DanialSaebi/VanessaVPNPanel.git /opt/VanessaVPNPanel && sh /opt/VanessaVPNPanel/install.sh
 ```
 
-نصاب Python و curl را بررسی می‌کند و در توزیع‌های پشتیبانی‌شده در صورت نیاز نصب می‌کند. با نام کاربری `admin` و رمز موقت ترمینال وارد پنل شوید.
+این دستور Git، Python، curl، Docker و Compose را در صورت نیاز نصب می‌کند و ویزارد ترمینال را باز می‌کند. اگر پیش از نصب از ویزارد خارج شدید، با `sh /opt/VanessaVPNPanel/install.sh` دوباره آن را اجرا کنید.
+
+برای تکمیل مراحل در پنل، با نام کاربری `admin` و رمز موقت ترمینال وارد شوید.
 
 اگر مرحلهٔ VLESS را رد کنید، مسیر پیش‌فرض تا افزودن خروجی مسدود می‌ماند.
 

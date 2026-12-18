@@ -6,15 +6,15 @@ An OpenVPN panel with user quotas, subscriptions and Xray routing.
 
 ## Install
 
-Use a Linux x86_64 server with Docker Compose v2, Git and TUN. Point your domain to the server and open TCP 80, the panel port and eight consecutive VPN ports. Run as root.
+Run as root on a fresh Debian 12/13 or Ubuntu 22.04/24.04 x86_64 server with TUN enabled. Point your domain to the server and open TCP 80, the panel port and eight consecutive VPN ports.
 
 ```sh
-git clone https://github.com/DanialSaebi/VanessaVPNPanel.git /opt/VanessaVPNPanel
-cd /opt/VanessaVPNPanel
-sh install.sh
+apt-get -o Acquire::Retries=3 update && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y git ca-certificates && git clone --depth 1 https://github.com/DanialSaebi/VanessaVPNPanel.git /opt/VanessaVPNPanel && sh /opt/VanessaVPNPanel/install.sh
 ```
 
-The installer checks Python and curl and installs missing packages on supported systems. Sign in as `admin` with the temporary password printed in the terminal.
+This installs Git, Python, curl, Docker Engine and Compose as needed, then opens the terminal wizard. To resume before installation, run `sh /opt/VanessaVPNPanel/install.sh`.
+
+Sign in as `admin` with the temporary password printed in the terminal to finish setup.
 
 You can skip VLESS. The default route stays blocked until you configure an outbound.
 
