@@ -14,6 +14,8 @@ After installation, run this from any directory to open the menu.
 vanessa
 ```
 
+The menu shows the configured panel URL and Docker container states for the panel, OpenVPN and HTTPS proxy. Press Enter to refresh. Choose one service or all three for restart and live logs.
+
 For a new server or an older installation, open the menu with the command below. Choose **1** to install or **2** to update. Both register `vanessa` in `/usr/local/bin`. Restore also registers it. Uninstall removes it. An existing unrelated command at that path is left untouched.
 
 The menu uses `sudo` automatically for non-root accounts. If you have no sudo access, log in as root.
@@ -31,6 +33,8 @@ If curl is missing, run `sudo apt-get update && sudo apt-get install -y curl ca-
 | 3 · Uninstall | Remove the panel and its data. Backups are kept unless you confirm their deletion. Docker stays installed. |
 | 4 · Backup | Save a full ZIP in `/opt` and print its path. |
 | 5 · Restore | Select a ZIP by number or enter its absolute path. Type `RESTORE` to confirm. |
+| 6 · Restart | Confirm to restart the selected services. Restarting OpenVPN disconnects VPN sessions. |
+| 7 · Live logs | Show the last 50 lines per selected service and follow new entries. Press Ctrl+C to return. |
 | 0 · Exit | Close the menu. |
 
 ### First installation
