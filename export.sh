@@ -2,7 +2,8 @@
 set -eu
 cd "$(dirname "$0")"
 umask 077
-file="$PWD/../VanessaVPNPanel-$(date +%Y%m%d-%H%M%S).zip"
+file="$(dirname "$PWD")/VanessaVPNPanel-$(date +%Y%m%d-%H%M%S).zip"
+[ ! -e "$file" ] || { echo "Backup already exists. Retry in a second." >&2; exit 1; }
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 docker image save -o "$tmp/images.tar" $(docker compose config --images)

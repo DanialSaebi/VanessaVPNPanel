@@ -15,7 +15,7 @@ cp -r "$src/files" "$src/Dockerfile" "$src/Panel" "$src/build.sh" "$src/packages
 sh "$stage/build.sh"
 backup=$(mktemp -d "$HOME/vanessa-backup.XXXXXXXX")
 echo "Backup: $backup"
-files="Panel Dockerfile Caddyfile requirements.txt packages.sh bootstrap.sh build.sh app.py routing.py index.html account.html logs.py edge.sh compose.yaml"
+files="Panel Dockerfile Caddyfile requirements.txt packages.sh bootstrap.sh build.sh app.py routing.py index.html account.html logs.py edge.sh compose.yaml export.sh archive.py start.sh"
 for file in $files files; do
   if [ -e "$file" ]; then cp -a "$file" "$backup/"; fi
 done

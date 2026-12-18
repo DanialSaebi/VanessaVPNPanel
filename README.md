@@ -1,50 +1,45 @@
+<p align="center"><img src="docs/logo.svg" width="92" height="92" alt="VanessaVPNPanel"></p>
+
 # VanessaVPNPanel
 
 [فارسی](README.fa.md)
 
 An OpenVPN panel with user quotas, subscriptions and Xray routing.
 
-## Install
+## Server menu
 
-We recommend **Ubuntu 26.04 LTS** or **Debian 13** on x86_64 with TUN enabled. Point your domain to the server and open TCP 80, the panel port and eight consecutive VPN ports.
-
-Run these commands in an interactive terminal. Install, update and uninstall use `sudo` automatically for non-root accounts. Without sudo access, log in as root.
+Run this command in an interactive terminal on a fresh server or an existing installation. The menu uses `sudo` automatically for non-root accounts. If you have no sudo access, log in as root.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/refs/heads/main/get.sh | sh
+curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/menu.sh | sh
 ```
 
 If curl is missing, run `sudo apt-get update && sudo apt-get install -y curl ca-certificates` first. Omit `sudo` as root.
 
-The script installs Git, clones the project into `/opt/VanessaVPNPanel`, prepares Python, Docker Engine, Compose and Buildx, then opens the terminal wizard. To resume an interrupted setup, run `sh /opt/VanessaVPNPanel/install.sh`.
+| Option | Action |
+| --- | --- |
+| 1 · Install | Install dependencies and open the setup wizard. |
+| 2 · Update | Back up the database and settings, then update the panel while keeping accounts, usage and certificates. |
+| 3 · Uninstall | Remove the panel and its data. Backups are kept unless you confirm their deletion. Docker stays installed. |
+| 4 · Backup | Save a full ZIP in `/opt` and print its path. |
+| 5 · Restore | Select a ZIP by number or enter its absolute path. Type `RESTORE` to confirm. |
+| 0 · Exit | Close the menu. |
 
-Sign in as `admin` with the temporary password printed in the terminal to finish setup.
+### First installation
 
-You can skip VLESS. The default route stays blocked until you configure an outbound.
+We recommend **Ubuntu 26.04 LTS** or **Debian 13** on x86_64 with TUN enabled. Point your domain to the server and open TCP 80, the panel port and eight consecutive VPN ports.
+
+Choose **1**. Sign in as `admin` with the temporary password printed in the terminal. If you skip VLESS, the default route stays blocked until you configure an outbound.
+
+### Backup and restore
+
+The menu manages `/opt/VanessaVPNPanel`. Option **4** includes accounts, usage, settings, certificates, application files and Docker images. Store a private copy off the server. The ZIP is unencrypted.
+
+To migrate, copy the ZIP to `/opt` on the new server and choose **5**. Restore only trusted exports because the archive contains executable code. Restore checks the ZIP and database and creates a full backup before replacing an existing panel. The smaller automatic update backups are separate from these ZIPs. Updates and restores briefly interrupt VPN connections.
 
 ## Routing
 
 Edit **Domain groups**. In **Routing table**, select a group under **Match**, choose its outbound and save. Put specific rules above **All traffic**.
-
-## Update
-
-For an existing installation in `/opt/VanessaVPNPanel`.
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/refs/heads/main/up.sh | sh
-```
-
-The updater preserves users, usage, settings and certificates. It prints the backup directory for the database and settings before replacing application files. VPN connections briefly disconnect when containers restart.
-
-## Uninstall
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/remove.sh | sh
-```
-
-This removes the panel containers, network, dedicated images and `/opt/VanessaVPNPanel`, including users, settings and certificates. Docker stays installed.
-
-The script lists recognized update backups in root’s home and panel ZIP exports in `/opt`. Press Enter to keep them or type `y` to delete them. Confirm removal at the final prompt. No new backup is created.
 
 ## Rebuild and logs
 
