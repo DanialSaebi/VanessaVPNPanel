@@ -6,13 +6,17 @@
 
 ## نصب
 
-روی سرور خام Debian 12/13 یا Ubuntu 22.04/24.04 با معماری x86_64 و TUN فعال، دستور زیر را با کاربر root اجرا کنید. دامنه را به سرور وصل کنید و پورت ۸۰، پورت پنل و هشت پورت متوالی VPN را برای TCP باز کنید.
+پیشنهاد ما **Ubuntu 26.04 LTS** یا **Debian 13** با معماری x86_64 و TUN فعال است. دامنه را به سرور وصل کنید و پورت ۸۰، پورت پنل و هشت پورت متوالی VPN را برای TCP باز کنید.
+
+روی سرور خام با کاربر root در ترمینال اجرا کنید.
 
 ```sh
-apt-get -o Acquire::Retries=3 update && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y git ca-certificates && git clone --depth 1 https://github.com/DanialSaebi/VanessaVPNPanel.git /opt/VanessaVPNPanel && sh /opt/VanessaVPNPanel/install.sh
+curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/get.sh | sh
 ```
 
-این دستور Git، Python، curl، Docker و Compose را در صورت نیاز نصب می‌کند و ویزارد ترمینال را باز می‌کند. اگر پیش از نصب از ویزارد خارج شدید، با `sh /opt/VanessaVPNPanel/install.sh` دوباره آن را اجرا کنید.
+اگر curl نصب نیست، ابتدا `apt-get update && apt-get install -y curl ca-certificates` را اجرا کنید.
+
+اسکریپت Git را نصب می‌کند، پروژه را در `/opt/VanessaVPNPanel` می‌گیرد و بعد از آماده‌سازی Python، Docker، Compose و Buildx ویزارد ترمینال را باز می‌کند. برای ادامهٔ نصب نیمه‌کاره، `sh /opt/VanessaVPNPanel/install.sh` را اجرا کنید.
 
 برای تکمیل مراحل در پنل، با نام کاربری `admin` و رمز موقت ترمینال وارد شوید.
 
