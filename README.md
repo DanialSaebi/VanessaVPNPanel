@@ -28,13 +28,13 @@ Edit **Domain groups**. In **Routing table**, select a group under **Match**, ch
 
 ## Update
 
-The updater backs up settings and the database. VPN connections briefly disconnect.
+Run as root for an existing installation in `/opt/VanessaVPNPanel`.
 
 ```sh
-src=$(mktemp -d)
-git clone --depth 1 https://github.com/DanialSaebi/VanessaVPNPanel.git "$src" &&
-sh "$src/update.sh" /opt/VanessaVPNPanel
+curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/up.sh | sh
 ```
+
+The updater preserves users, usage, settings and certificates. It prints the backup directory for the database and settings before replacing application files. VPN connections briefly disconnect when containers restart.
 
 ## Rebuild and logs
 

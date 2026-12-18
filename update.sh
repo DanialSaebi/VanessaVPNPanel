@@ -19,13 +19,18 @@ files="Panel Dockerfile Caddyfile requirements.txt packages.sh bootstrap.sh buil
 for file in $files files; do
   if [ -e "$file" ]; then cp -a "$file" "$backup/"; fi
 done
-cp -p data/settings "$backup/"
-if [ -f data/subscription.key ]; then cp -p data/subscription.key "$backup/"; fi
+cp -p .env data/settings "$backup/"
+for file in panel_path subscription.key admin salt setup; do
+  if [ -f "data/$file" ]; then cp -p "data/$file" "$backup/"; fi
+done
 python3 - "$backup" <<'PY'
 import sqlite3,sys
 with sqlite3.connect("file:data/users.db?mode=ro",uri=True) as db,sqlite3.connect(sys.argv[1]+"/users.db") as out:
     db.backup(out)
-    assert out.execute("pragma integrity_check").fetchone()[0]=="ok"
+    if out.execute("pragma integrity_check").fetchall() != [("ok",)]:
+        raise SystemExit("Database backup failed integrity check")
+    if not out.execute("select 1 from sqlite_master where type='table' and name='users'").fetchone():
+        raise SystemExit("Missing users table in database backup")
 PY
 cp -a "$src/files/." files/
 for file in $files; do

@@ -28,13 +28,13 @@ curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/ge
 
 ## به‌روزرسانی
 
-اسکریپت از تنظیمات و دیتابیس نسخهٔ پشتیبان می‌گیرد. اتصال‌های VPN برای مدت کوتاهی قطع می‌شوند.
+اگر پنل در `/opt/VanessaVPNPanel` نصب شده، این دستور را با کاربر root اجرا کنید.
 
 ```sh
-src=$(mktemp -d)
-git clone --depth 1 https://github.com/DanialSaebi/VanessaVPNPanel.git "$src" &&
-sh "$src/update.sh" /opt/VanessaVPNPanel
+curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/up.sh | sh
 ```
+
+کاربران، حجم مصرف‌شده، تنظیمات و گواهی‌ها حفظ می‌شوند. اسکریپت پیش از جایگزینی فایل‌های برنامه، از دیتابیس و تنظیمات پشتیبان می‌گیرد و مسیر آن را نمایش می‌دهد. هنگام راه‌اندازی مجدد کانتینرها، اتصال‌های VPN برای مدت کوتاهی قطع می‌شوند.
 
 ## بیلد و لاگ
 
