@@ -1,3 +1,4 @@
+# Install with host management: docker compose run --rm --no-deps -T panel cat /bundle/connect.sh | sh
 # Set DOMAIN in .env or export DOMAIN=vpn.example.org before docker compose up -d.
 name: vanessavpnpanel
 x-default: &default
@@ -12,7 +13,7 @@ services:
   edge:
     <<: *default
     container_name: VanessaVPNPanel-edge
-    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.9.0
+    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.10.0
     entrypoint: ["/bin/sh", "/edge.sh"]
     environment:
       DOMAIN: ${DOMAIN:?Set DOMAIN}
@@ -24,7 +25,7 @@ services:
   panel:
     <<: *default
     container_name: VanessaVPNPanel-panel
-    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.9.0
+    image: ghcr.io/danialsaebi/vanessavpnpanel/panel:1.10.0
     environment:
       TZ: Asia/Tehran
       PANEL_PORT: ${PANEL_PORT:-9443}
@@ -34,7 +35,7 @@ services:
   openvpn:
     <<: *default
     container_name: VanessaVPNPanel-vpn
-    image: ghcr.io/danialsaebi/vanessavpnpanel/vpn:1.9.0
+    image: ghcr.io/danialsaebi/vanessavpnpanel/vpn:1.10.0
     environment:
       TZ: "IRST-3:30"
       VPN_BASE: ${VPN_BASE:-8443}

@@ -19,6 +19,8 @@ def report(version, state):
 
 
 def run():
+    path = Path("/etc/vanessa-panel.path")
+    os.chdir(path.read_text().strip() if path.exists() else "/opt/VanessaVPNPanel")
     with socket.socket(fileno=0) as client, (CONTROL / "lock").open("a") as lock:
         client.settimeout(3)
         try:

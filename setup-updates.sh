@@ -1,13 +1,20 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-if [ "$PWD" != /opt/VanessaVPNPanel ] || [ ! -d /run/systemd/system ]; then
-  echo "Web updates require systemd and the default installation directory."
+root=/opt/VanessaVPNPanel
+if [ -f /etc/vanessa-panel.path ]; then root=$(cat /etc/vanessa-panel.path); fi
+if [ "$(pwd -P)" != "$root" ] || [ ! -d /run/systemd/system ]; then
+  echo "Web updates require systemd and a registered Compose directory."
   exit 0
 fi
 install -d -m 755 /usr/local/lib/vanessa
 install -m 600 menu.sh releases.py update-worker.py /usr/local/lib/vanessa/
 install -d -m 700 /var/lib/vanessa-updates
+if [ "$root" = /opt/VanessaVPNPanel ]; then
+  rm -f /var/lib/vanessa-updates/custom-path
+else
+  touch /var/lib/vanessa-updates/custom-path
+fi
 cat >/etc/systemd/system/vanessa-update.socket <<'UNIT'
 [Unit]
 Description=VanessaVPNPanel release requests
@@ -27,7 +34,7 @@ cat >/etc/systemd/system/vanessa-update@.service <<'UNIT'
 Description=Install a VanessaVPNPanel release
 
 [Service]
-WorkingDirectory=/opt/VanessaVPNPanel
+WorkingDirectory=/
 ExecStart=/usr/bin/python3 -IB /usr/local/lib/vanessa/update-worker.py
 StandardInput=socket
 StandardOutput=journal
@@ -36,3 +43,6 @@ UMask=0077
 UNIT
 systemctl daemon-reload
 systemctl enable --now vanessa-update.socket
+systemctl is-active --quiet vanessa-update.socket
+test -S /var/lib/vanessa-updates/request.sock
+echo "Web updates enabled."

@@ -37,6 +37,7 @@ as_root() {
 
 as_root sh -eu -s -- "$@" <<'SCRIPT'
 umask 077
+origin=$(pwd -P)
 cd /
 tmp=$(mktemp -d)
 cid=''
@@ -47,6 +48,7 @@ cleanup() {
 trap cleanup EXIT
 
 root=/opt/VanessaVPNPanel
+if [ -f /etc/vanessa-panel.path ]; then root=$(cat /etc/vanessa-panel.path); fi
 green='' teal='' blue='' red='' amber='' muted='' reset=''
 if [ -t 1 ] && [ "${TERM:-}" != dumb ] && [ -z "${NO_COLOR:-}" ]; then
   green=$(printf '\033[1;92m')
@@ -276,6 +278,10 @@ bundle() {
     requested=$1
   fi
   select_version "$requested"
+  if [ "$root" != /opt/VanessaVPNPanel ] && [ "$(printf '%s\n' 1.10.0 "$version" | sort -V | head -1)" != 1.10.0 ]; then
+    echo "Custom Compose paths require v1.10.0 or later." >&2
+    return 1
+  fi
   image=ghcr.io/danialsaebi/vanessavpnpanel/panel:$version
   docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"
   cid=$(docker create "$image")
@@ -324,7 +330,7 @@ menu() {
         continue ;;
       9)
         echo "Releases: https://github.com/DanialSaebi/VanessaVPNPanel/releases"
-        printf '  Version (e.g. 1.9.0, Enter to cancel): '
+        printf '  Version (e.g. 1.10.0, Enter to cancel): '
         read -r selected || exit 0
         [ -n "$selected" ] || continue
         mode=install
@@ -360,6 +366,11 @@ menu() {
 }
 
 case "${1:-}" in
+  --compose)
+    bootstrap install
+    bundle "$2"
+    cd "$origin"
+    python3 -I "$tmp/connect.py" ;;
   --install|--update)
     mode=${1#--}
     shift

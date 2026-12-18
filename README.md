@@ -8,18 +8,29 @@ An OpenVPN panel with user quotas, subscriptions and Xray routing.
 
 ## Docker Compose
 
-Use an x86_64 server with TUN and Docker Compose v2. Point your domain at the server and open TCP 80, 9443 and 8443–8450. Run in an empty directory and replace the example domain. The first command extracts [docker-compose.yml](docker-compose.yml) from the panel image. Skip it if you uploaded the file.
+Use an x86_64 server with TUN and Docker Compose v2. Point your domain at the server and open TCP 80, 9443 and 8443–8450. Run as root in a dedicated empty directory. If you already uploaded [docker-compose.yml](docker-compose.yml), start at the domain line.
 
 ```sh
-docker run --rm --entrypoint cat ghcr.io/danialsaebi/vanessavpnpanel/panel:1.9.0 /bundle/docker-compose.yml > docker-compose.yml
+mkdir -p /opt/VanessaVPNPanel && cd /opt/VanessaVPNPanel
+docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:1.10.0 cat /bundle/docker-compose.yml > docker-compose.yml
 printf 'DOMAIN=vpn.example.org\n' > .env
-docker compose up -d
+docker compose run --rm --no-deps -T panel cat /bundle/connect.sh | sh
 docker compose exec -T panel cat /data/initial
 ```
 
-Sign in at `https://vpn.example.org:9443` as `admin` with the temporary password from the last command. If the file is still missing, repeat that command after a few seconds.
+Replace `vpn.example.org` with your domain. Sign in at `https://vpn.example.org:9443` as `admin` with the temporary password from the last command. Retry that command after a few seconds if needed.
 
-For manual updates replace only the Compose file with the new release and run `docker compose up -d`. Keep `.env`, `data` and `tls` private and intact. For the `vanessa` command and web updates, choose the server menu installation below from the start.
+The `connect.sh` line starts the stack, installs `vanessa` on the host and enables **Administration → Updates** on systemd servers. The panel only gets a dedicated update socket. If you already ran `docker compose up -d`, run just the `connect.sh` line once in the same directory. You can also copy it from Updates.
+
+### Connect an existing v1.9.0 Compose installation
+
+Run only this command from the existing directory. Keep `.env`, `data` and `tls` intact. VPN sessions briefly disconnect during the upgrade.
+
+```sh
+docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:1.10.0 cat /bundle/connect.sh | sh
+```
+
+Use the official Compose file in a dedicated root-owned directory with protected parent directories. Register one stack per host. Custom paths support v1.10.0 onward. Without systemd, update with option **2** in `vanessa`.
 
 ## Server menu
 
@@ -46,7 +57,7 @@ If curl is missing, run `sudo apt-get update && sudo apt-get install -y curl ca-
 | 1 · Install | Install dependencies and open the setup wizard. |
 | 2 · Update | Back up the database and settings, then update the panel while keeping accounts, usage and certificates. |
 | 3 · Uninstall | Remove the panel and its data. Backups are kept unless you confirm their deletion. Docker stays installed. |
-| 4 · Backup | Save a full ZIP in `/opt` and print its path. |
+| 4 · Backup | Save a full ZIP beside the installation directory and print its path. |
 | 5 · Restore | Select a ZIP by number or enter its absolute path. Type `RESTORE` to confirm. |
 | 6 · Restart | Confirm to restart the selected services. Restarting OpenVPN disconnects VPN sessions. |
 | 7 · Live logs | Show the last 50 lines per selected service and follow new entries. Press Ctrl+C to return. |
@@ -78,7 +89,7 @@ Choose **1**. Sign in as `admin` with the temporary password printed in the term
 
 ### Backup and restore
 
-The menu manages `/opt/VanessaVPNPanel`. Option **4** includes accounts, usage, settings, certificates, application files and Docker images. Store a private copy off the server. The ZIP is unencrypted.
+Option **4** includes accounts, usage, settings, certificates, application files and Docker images. Store a private copy off the server. The ZIP is unencrypted.
 
 To migrate, copy the ZIP to `/opt` on the new server and choose **5**. Restore only trusted exports because the archive contains executable code. Restore checks the ZIP and database and creates a full backup before replacing an existing panel. The smaller automatic update backups are separate from these ZIPs. Updates and restores briefly interrupt VPN connections.
 

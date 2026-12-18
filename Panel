@@ -8,6 +8,6 @@ COPY Caddyfile /etc/caddy/Caddyfile
 COPY edge.sh files/events.awk /
 COPY xray VERSION app.py admin_auth.py routing.py releases.py index.html account.html /
 COPY data/inbounds.json data/iran-ip.txt data/iran-sites.txt /defaults/
-COPY docker-compose.yml VERSION admin_auth.py releases.py install.py install.sh menu.sh bootstrap.sh build.sh start.sh export.sh archive.py recovery.py remove.sh setup-updates.sh up.sh update.sh update-worker.py /bundle/
-RUN chmod 755 /xray
+COPY connect.py docker-compose.yml VERSION admin_auth.py releases.py install.py install.sh menu.sh bootstrap.sh build.sh start.sh export.sh archive.py recovery.py remove.sh setup-updates.sh up.sh update.sh update-worker.py /bundle/
+RUN chmod 755 /xray && { echo "set -- --compose $(cat /VERSION)"; cat /bundle/menu.sh; } > /bundle/connect.sh
 CMD ["python", "-u", "/app.py"]

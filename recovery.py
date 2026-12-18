@@ -11,7 +11,8 @@ import sys
 import tempfile
 import zipfile
 
-TARGET = Path("/opt/VanessaVPNPanel")
+REGISTRY = Path("/etc/vanessa-panel.path")
+TARGET = Path(REGISTRY.read_text().strip()) if REGISTRY.exists() else Path("/opt/VanessaVPNPanel")
 REQUIRED = {
     ".env", "images.tar", "start.sh",
     "export.sh", "archive.py", "data/admin", "data/salt", "data/settings",

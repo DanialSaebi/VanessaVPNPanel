@@ -30,11 +30,13 @@ def github(path):
 
 def catalog():
     versions = {stable(item) for item in github("?per_page=100")}
-    versions = {v for v in versions if v and number(v) >= (1, 9, 0)}
+    minimum = (1, 10, 0) if (CONTROL/'custom-path').exists() else (1, 9, 0)
+    versions = {v for v in versions if v and number(v) >= minimum}
     latest = stable(github("/latest"))
     if not latest:
         raise ValueError("Invalid stable version")
-    versions.add(latest)
+    if number(latest) >= minimum:
+        versions.add(latest)
     return latest, sorted(versions, key=number, reverse=True)
 
 

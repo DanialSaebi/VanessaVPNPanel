@@ -35,3 +35,4 @@ data/*
 !up.sh
 !update.sh
 !update-worker.py
+!connect.py

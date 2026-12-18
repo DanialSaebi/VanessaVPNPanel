@@ -28,7 +28,7 @@ def find_backups():
                 and not path.is_symlink() and (path / "users.db").is_file()
                 and (path / "settings").is_file()):
             yield path
-    for path in sorted(Path("/opt").glob("VanessaVPNPanel-*.zip")):
+    for path in sorted(target.parent.glob("VanessaVPNPanel-*.zip")):
         if (re.fullmatch(r"VanessaVPNPanel-\d{8}-\d{6}\.zip", path.name)
                 and not path.is_symlink() and path.is_file() and zipfile.is_zipfile(path)):
             with zipfile.ZipFile(path) as archive:
@@ -44,7 +44,8 @@ def confirm(prompt):
     return answer.strip().lower() in ("y", "yes")
 
 
-target = Path("/opt/VanessaVPNPanel")
+registry = Path("/etc/vanessa-panel.path")
+target = Path(registry.read_text().strip()) if registry.exists() else Path("/opt/VanessaVPNPanel")
 compose = target / "docker-compose.yml"
 if not compose.is_file():
     compose = target / "compose.yaml"
@@ -63,7 +64,7 @@ try:
     tty = open("/dev/tty")
 except OSError:
     raise SystemExit("Run in an interactive terminal.")
-print(f"Removing {target} deletes all users, settings, certificates and VPN services.")
+print(f"Removing {target} deletes the entire directory, all users, settings, certificates and VPN services.")
 if backups:
     print("Found backups:", *backups, sep="\n  ")
 delete_backups = confirm(f"Also delete the {len(backups)} listed backups?") if backups else False
@@ -98,7 +99,7 @@ if unit.is_file() and "VanessaVPNPanel release requests" in unit.read_text():
     unit.with_name("vanessa-update@.service").unlink(missing_ok=True)
     subprocess.run(["systemctl", "daemon-reload"], check=True)
     for directory, files in [("/usr/local/lib/vanessa", ("up.sh", "menu.sh", "releases.py", "update-worker.py")),
-                             ("/var/lib/vanessa-updates", ("lock", "status", "status.tmp"))]:
+                             ("/var/lib/vanessa-updates", ("lock", "status", "status.tmp", "custom-path"))]:
         for filename in files:
             (Path(directory) / filename).unlink(missing_ok=True)
         try:
@@ -106,6 +107,7 @@ if unit.is_file() and "VanessaVPNPanel release requests" in unit.read_text():
         except OSError:
             pass
 shutil.rmtree(target)
+registry.unlink(missing_ok=True)
 command = Path("/usr/local/bin/vanessa")
 if command.is_file() and not command.is_symlink():
     with command.open("rb") as stream:
