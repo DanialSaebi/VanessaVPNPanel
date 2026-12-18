@@ -90,6 +90,12 @@ if shutil.which("docker"):
 else:
     print("Docker CLI missing. Docker resources could not be checked.")
 shutil.rmtree(target)
+command = Path("/usr/local/bin/vanessa")
+if command.is_file() and not command.is_symlink():
+    with command.open("rb") as stream:
+        managed = stream.read(128).startswith(b"#!/bin/sh\n# VanessaVPNPanel managed command\n")
+    if managed:
+        command.unlink()
 if delete_backups:
     for path in backups:
         if path.is_dir():

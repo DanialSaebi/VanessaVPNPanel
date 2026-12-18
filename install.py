@@ -91,6 +91,8 @@ def install():
     subprocess.run(["docker","compose","up","-d","--no-build","--pull","never"], env=env, check=True)
     for _ in range(60):
         if Path("data/initial").exists() and Path("data/current.json").exists():
+            if subprocess.call(["sh", "menu.sh", "--install-command"]):
+                print("Menu shortcut unavailable. Use the online menu.")
             print(f"https://{domain}:{panel}{prefix}/\nUsername: admin")
             print("Temporary password:", subprocess.check_output(
                 ["docker","compose","exec","-T","panel","cat","/data/initial"],env=env,text=True))

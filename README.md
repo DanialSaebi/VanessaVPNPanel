@@ -8,7 +8,15 @@ An OpenVPN panel with user quotas, subscriptions and Xray routing.
 
 ## Server menu
 
-Run this command in an interactive terminal on a fresh server or an existing installation. The menu uses `sudo` automatically for non-root accounts. If you have no sudo access, log in as root.
+After installation, run this from any directory to open the menu.
+
+```sh
+vanessa
+```
+
+For a new server or an older installation, open the menu with the command below. Choose **1** to install or **2** to update. Both register `vanessa` in `/usr/local/bin`. Restore also registers it. Uninstall removes it. An existing unrelated command at that path is left untouched.
+
+The menu uses `sudo` automatically for non-root accounts. If you have no sudo access, log in as root.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/menu.sh | sh
