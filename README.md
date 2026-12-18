@@ -54,13 +54,13 @@ Use **9** in the menu or pass `--version` to the appropriate script. Replace `1.
 Fresh server
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/get.sh | sh -s -- --version 1.8.0
+curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/get.sh | sh -s -- --version 1.8.1
 ```
 
 Existing panel
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/up.sh | sh -s -- --version 1.8.0
+curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/up.sh | sh -s -- --version 1.8.1
 ```
 
 ### Prebuilt images

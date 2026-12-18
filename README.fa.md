@@ -54,13 +54,13 @@ curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/me
 سرور خام
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/get.sh | sh -s -- --version 1.8.0
+curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/get.sh | sh -s -- --version 1.8.1
 ```
 
 پنل نصب‌شده
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/up.sh | sh -s -- --version 1.8.0
+curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/up.sh | sh -s -- --version 1.8.1
 ```
 
 ### ایمیج‌های آماده

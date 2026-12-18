@@ -1,6 +1,6 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from routing import settings,compile_policy,check
+from routing import settings,compile_policy,check,outbound,dns_servers,validate_filename
 from cryptography.fernet import Fernet, InvalidToken
 import logging,sys
 import admin_auth, releases
@@ -99,10 +99,32 @@ elif not Path('settings').exists():
                    inbounds={'8443':'Main'},rules=[],dnsRoute='',filename='VanessaVPN'),False)
     Path('original.json').unlink()
 
+def setup_error(data, link_only=False):
+    link = data.get('link')
+    if not isinstance(link, str):
+        return 'link'
+    if link.strip():
+        try:
+            outbound(link.strip())
+        except (ValueError, TypeError, AttributeError):
+            return 'link'
+    if link_only:
+        return
+    password = data.get('password')
+    if not isinstance(password, str) or not 14 <= len(password) <= 128:
+        return 'password'
+    try:
+        dns_servers(data['dns'].strip() or '1.1.1.1,8.8.8.8')
+    except (ValueError, KeyError, AttributeError):
+        return 'dns'
+    try:
+        validate_filename(data['filename'].strip() or 'VanessaVPN')
+    except (ValueError, KeyError, AttributeError):
+        return 'filename'
+
+
 def finish_setup(data):
-    check(Path('setup').exists())
     password=data['password']
-    check(14<=len(password)<=128)
     new_hash=admin_auth.record(password, admin_auth.credentials()[0])
     cfg=settings()
     cfg['outbounds']=[dict(tag='default',link=data['link'].strip())]
@@ -363,8 +385,19 @@ class Handler(BaseHTTPRequestHandler):
                     log.info("Admin signed in")
                     return self.send(cookie=token)
                 if sessions.get(self.token(),0)<now:return self.send({},401)
-                if self.path=='/setup':
-                    finish_setup(d)
+                if self.path in ('/setup-link', '/setup'):
+                    check(Path('setup').exists() and isinstance(d, dict))
+                    link_only = self.path == '/setup-link'
+                    field = setup_error(d, link_only)
+                    if field:
+                        return self.send(dict(field=field), 400)
+                    if link_only:
+                        return self.send()
+                    try:
+                        finish_setup(d)
+                    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                        log.warning("Setup configuration failed Xray validation")
+                        return self.send(dict(field='xray'), 422)
                     return self.send(cookie='')
                 if Path('setup').exists() and self.path!='/logout':
                     return self.send({},409)

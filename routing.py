@@ -32,6 +32,9 @@ def settings():
 def outbound(link):
     u=urlsplit(link.strip())
     q=dict(parse_qsl(u.query,strict_parsing=True))
+    # Some VLESS exporters spell out the default TCP header mode.
+    check(q.pop('headerType', 'none') == 'none')
+    check(u.username and u.hostname)
     check(u.scheme=='vless' and u.port and not u.password and not u.path and re.fullmatch('[a-z0-9.-]{1,253}',u.hostname))
     check(set(q)<=set('type security encryption sni alpn fp'.split()) and q.get('type','tcp')=='tcp' and q.get('security')=='tls' and q.get('encryption','none')=='none')
     host=q.get('sni') or u.hostname
@@ -60,13 +63,22 @@ def iran(kind):
     return ['domain:ir'] + [site(line) for line in lines if not line.endswith('.ir')]
 
 
+def dns_servers(value):
+    servers = [str(ipaddress.IPv4Address(x.strip())) for x in value.split(',')]
+    check(1 <= len(servers) <= 3)
+    return servers
+
+
+def validate_filename(value):
+    check(re.fullmatch(r'[A-Za-z0-9_-][A-Za-z0-9_. -]{0,62}', value))
+
+
 def compile_policy(cfg):
     ports = cfg['inbounds']
     check('8443' in ports and set(ports) <= {str(i) for i in range(8443, 8451)})
     check(all(re.fullmatch(r'[\w -]{1,32}', name) and name.strip() for name in ports.values()))
-    check(re.fullmatch(r'[A-Za-z0-9_-][A-Za-z0-9_. -]{0,62}', cfg['filename']))
-    servers = [str(ipaddress.IPv4Address(x.strip())) for x in cfg['dns'].split(',')]
-    check(1 <= len(servers) <= 3)
+    validate_filename(cfg['filename'])
+    servers = dns_servers(cfg['dns'])
     outs = []
     tags = set()
     for item in cfg['outbounds']:

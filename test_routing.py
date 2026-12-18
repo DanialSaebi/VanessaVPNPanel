@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from routing import compile_policy, settings
+from routing import compile_policy, settings, outbound
 
 
 class PolicyTest(unittest.TestCase):
@@ -47,6 +47,14 @@ class PolicyTest(unittest.TestCase):
                              ('rules', [dict(kind='all', port='8445', tag='second')])]:
             with self.subTest(field=field), self.assertRaises(ValueError):
                 compile_policy({**self.cfg, field: value})
+
+    def test_setup_tcp_header_none(self):
+        link = (f'vless://{uuid.uuid4()}@vpn.example.org:443?encryption=none&security=tls'
+                '&type=tcp&sni=vpn.example.org&fp=chrome#%F0%9F%87%A9%F0%9F%87%AA%20Demo')
+        explicit = link.replace('&sni=', '&headerType=none&sni=')
+        self.assertEqual(outbound(explicit), outbound(link))
+        with self.assertRaises(ValueError):
+            outbound(explicit.replace('headerType=none', 'headerType=http'))
 
     def test_skip_outbound(self):
         self.cfg['outbounds'] = [dict(tag='default', link='')]

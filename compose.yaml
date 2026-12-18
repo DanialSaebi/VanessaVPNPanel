@@ -21,7 +21,7 @@ services:
   panel:
     <<: *default
     container_name: VanessaVPNPanel-panel
-    image: vanessavpnpanel/panel:1.8.0
+    image: vanessavpnpanel/panel:1.8.1
     build: {context: ., dockerfile: Panel}
     environment:
       TZ: Asia/Tehran
@@ -33,7 +33,7 @@ services:
   openvpn:
     <<: *default
     container_name: VanessaVPNPanel-vpn
-    image: vanessavpnpanel/vpn:1.8.0
+    image: vanessavpnpanel/vpn:1.8.1
     build: .
     environment:
       TZ: "IRST-3:30"

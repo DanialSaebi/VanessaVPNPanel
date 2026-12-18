@@ -2140,6 +2140,12 @@
               location.reload();
               throw Error("Session expired.");
             }
+            if (path === "setup" || path === "setup-link") {
+              const {field} = await res.json().catch(() => ({}));
+              const error = new Error("Setup could not be saved.");
+              error.field = field;
+              throw error;
+            }
             throw Error(
               res.status === 429
                 ? "Too many attempts. Try again in five minutes."
@@ -2331,14 +2337,13 @@
             return ($("setupError").textContent = "Passwords do not match.");
           return setupStep(1);
         }
-        if (step === 1) {
-          if (link && !link.startsWith("vless://"))
-            return ($("setupError").textContent =
-              "Enter a VLESS link or skip.");
-          return setupStep(2);
-        }
+        $("setupError").textContent = "";
         $("skipStep").disabled = $("prevStep").disabled = true;
         try {
+          if (step === 1) {
+            if (link) await post("setup-link", {link}, $("nextStep"));
+            return setupStep(2);
+          }
           await post(
             "setup",
             {
@@ -2350,9 +2355,20 @@
             $("nextStep"),
           );
           location.replace(state.path + "overview");
-        } catch {
-          $("setupError").textContent =
-            "Check the outbound, DNS addresses and filename.";
+        } catch (error) {
+          const field = {
+            password: [0, "newAdmin", "Use a password with 14–128 characters."],
+            link: [1, "firstLink", "Use a VLESS TCP link with TLS and no extra header, or skip this step."],
+            dns: [2, "firstDNS", "Enter one to three IPv4 addresses separated by commas."],
+            filename: [2, "firstFile", "Start with a letter, digit, underscore or hyphen. Use up to 63 characters, including spaces and dots."],
+            xray: [1, "firstLink", "Xray could not validate the configuration. Check the link or skip this step."],
+          }[error.field];
+          if (field) {
+            setupStep(field[0]);
+            $(field[1]).focus();
+          }
+          $("setupError").textContent = field?.[2] ||
+            "Setup could not be saved. Check the connection and panel logs, then retry.";
         } finally {
           $("skipStep").disabled = $("prevStep").disabled = false;
         }

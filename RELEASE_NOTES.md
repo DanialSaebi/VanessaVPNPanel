@@ -1,9 +1,8 @@
-## VanessaVPNPanel v1.8.0
+## VanessaVPNPanel v1.8.1
 
-- Check the installed version and latest stable release under Administration → Updates. Install a published version after confirming the service interruption.
-- Choose a specific stable version from the terminal with `vanessa` option 9.
-- New installs and updates try prebuilt Linux amd64 images from GHCR and the release assets before falling back to local builds.
+- Accept VLESS TCP/TLS links with an explicit `headerType=none` in the setup wizard and outbound settings.
+- Validate the link at step 2 and show separate errors for DNS, profile filename and Xray validation.
 
-Run `vanessa` and choose **2** to enable the Updates page on existing servers. Web installation requires systemd. Back up with option **4** before downgrading. Older releases may lack this page.
+For an unfinished setup, run `vanessa` and choose **2**, then reload the panel. You can also finish setup on v1.8.0 by omitting the optional `headerType=none` parameter.
 
-[English guide](https://github.com/DanialSaebi/VanessaVPNPanel/blob/v1.8.0/README.md) · [راهنمای فارسی](https://github.com/DanialSaebi/VanessaVPNPanel/blob/v1.8.0/README.fa.md)
+[English guide](https://github.com/DanialSaebi/VanessaVPNPanel/blob/v1.8.1/README.md) · [راهنمای فارسی](https://github.com/DanialSaebi/VanessaVPNPanel/blob/v1.8.1/README.fa.md)
