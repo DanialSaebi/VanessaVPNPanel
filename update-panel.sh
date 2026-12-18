@@ -17,7 +17,7 @@ cp "$src/files/events.awk" files/events.awk
 sh "$src/build.sh" panel
 backup=$(mktemp -d "$HOME/vanessa-panel-backup.XXXXXXXX")
 echo "Backup directory: $backup"
-for file in Panel requirements.txt packages.sh build.sh bootstrap.sh app.py admin_auth.py routing.py index.html account.html logs.py compose.yaml; do
+for file in Panel requirements.txt packages.sh build.sh bootstrap.sh app.py releases.py up.sh setup-updates.sh update-worker.py admin_auth.py routing.py index.html account.html logs.py compose.yaml; do
   if [ -f "$file" ]; then cp -p "$file" "$backup/"; fi
 done
 cp -p data/settings "$backup/"
@@ -28,10 +28,13 @@ with sqlite3.connect("file:data/users.db?mode=ro",uri=True) as db,sqlite3.connec
     db.backup(out)
     assert out.execute("pragma integrity_check").fetchone()[0]=="ok"
 PY
-for file in Panel requirements.txt packages.sh build.sh bootstrap.sh app.py admin_auth.py routing.py index.html account.html logs.py compose.yaml; do
+for file in Panel requirements.txt packages.sh build.sh bootstrap.sh app.py releases.py up.sh setup-updates.sh update-worker.py admin_auth.py routing.py index.html account.html logs.py compose.yaml; do
   install -m 600 "$src/$file" "$file.new"
   mv "$file.new" "$file"
 done
+install -m 600 "$src/VERSION" VERSION.new
+mv VERSION.new VERSION
+sh setup-updates.sh
 docker compose config -q
 docker compose up -d --no-deps --force-recreate --no-build --pull never panel
 for i in $(seq 1 25); do

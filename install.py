@@ -88,6 +88,7 @@ def install():
     Path(".env").write_text(f"DOMAIN={domain}\nPANEL_PORT={panel}\nVPN_BASE={base}\nVPN_RANGE={base}-{base+7}\n")
     prefix = "/"+path if path else ""
     Path("data/panel_path").write_text(prefix)
+    subprocess.run(["sh", "setup-updates.sh"], check=True)
     subprocess.run(["docker","compose","up","-d","--no-build","--pull","never"], env=env, check=True)
     for _ in range(60):
         if Path("data/initial").exists() and Path("data/current.json").exists():

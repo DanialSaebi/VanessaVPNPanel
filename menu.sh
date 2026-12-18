@@ -141,8 +141,8 @@ dashboard() {
   printf '  %s2)%s Update          %s6)%s Restart\n' "$blue" "$reset" "$amber" "$reset"
   printf '  %s3)%s Uninstall       %s7)%s Live logs\n' "$red" "$reset" "$teal" "$reset"
   printf '  %s4)%s Backup          %s8)%s Reset admin\n' "$blue" "$reset" "$amber" "$reset"
-  printf '  %s0)%s Exit\n' "$muted" "$reset"
-  printf '\n  %sChoose [0-8]%s · Enter to refresh: ' "$teal" "$reset"
+  printf '  %s0)%s Exit            %s9)%s Select version\n' "$muted" "$reset" "$teal" "$reset"
+  printf '\n  %sChoose [0-9]%s · Enter to refresh: ' "$teal" "$reset"
 }
 
 service_action() {
@@ -190,6 +190,20 @@ menu() {
           (cd "$root" && python3 -I admin_auth.py) || :
         fi
         continue ;;
+      9)
+        echo "Releases: https://github.com/DanialSaebi/VanessaVPNPanel/releases"
+        printf '  Version (e.g. 1.8.0, Enter to cancel): '
+        read -r selected || exit 0
+        [ -n "$selected" ] || continue
+        script=get.sh
+        if [ -f "$root/.env" ]; then
+          script=up.sh
+          echo "VPN sessions will disconnect. Back up before downgrading."
+        fi
+        printf '  Install selected version? [y/N] '
+        read -r answer || exit 0
+        case "$answer" in y|Y|yes|YES) fetch "$script"; sh "$tmp/$script" --version "$selected"; return ;; esac
+        continue ;;
       0) exit 0 ;;
       6|7) service_action; continue ;;
       1) script=get.sh ;;
@@ -205,7 +219,7 @@ menu() {
         python3 -I "$tmp/recovery.py" "$choice"
         if [ "$choice" = 5 ]; then sh "$tmp/menu.sh" --install-command; fi
         return ;;
-      *) echo "Choose a number from 0 to 8."; continue ;;
+      *) echo "Choose a number from 0 to 9."; continue ;;
     esac
     fetch "$script"
     sh "$tmp/$script"

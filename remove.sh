@@ -89,6 +89,20 @@ if shutil.which("docker"):
                 print(f"Could not remove image {image}.")
 else:
     print("Docker CLI missing. Docker resources could not be checked.")
+unit = Path("/etc/systemd/system/vanessa-update.socket")
+if unit.is_file() and "VanessaVPNPanel release requests" in unit.read_text():
+    subprocess.run(["systemctl", "disable", "--now", "vanessa-update.socket"], check=True)
+    unit.unlink()
+    unit.with_name("vanessa-update@.service").unlink(missing_ok=True)
+    subprocess.run(["systemctl", "daemon-reload"], check=True)
+    for directory, files in [("/usr/local/lib/vanessa", ("up.sh", "releases.py", "update-worker.py")),
+                             ("/var/lib/vanessa-updates", ("lock", "status", "status.tmp"))]:
+        for filename in files:
+            (Path(directory) / filename).unlink(missing_ok=True)
+        try:
+            Path(directory).rmdir()
+        except OSError:
+            pass
 shutil.rmtree(target)
 command = Path("/usr/local/bin/vanessa")
 if command.is_file() and not command.is_symlink():

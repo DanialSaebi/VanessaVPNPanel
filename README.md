@@ -36,9 +36,36 @@ If curl is missing, run `sudo apt-get update && sudo apt-get install -y curl ca-
 | 6 · Restart | Confirm to restart the selected services. Restarting OpenVPN disconnects VPN sessions. |
 | 7 · Live logs | Show the last 50 lines per selected service and follow new entries. Press Ctrl+C to return. |
 | 8 · Reset admin | Set a new administrator username and password from the server terminal. |
+| 9 · Select version | Install a specific release on a fresh server or switch an existing panel to that version. |
 | 0 · Exit | Close the menu. |
 
 **Admin reset** requires root or sudo access to the server. Choose **8**, type `RESET`, enter a new username (Enter selects `admin`) and type the new password twice. Use 1–32 letters, digits, dots, underscores or hyphens for the username and 14–128 characters for the password. Input is hidden for passwords. Only the panel restarts. All admin sessions end and VPN accounts stay unchanged.
+
+### Update from the panel
+
+For versions before 1.8.0, run `vanessa` and choose **2** once. Open **Administration → Updates** to see the installed version, latest stable release and last installation result. Choose a version and confirm installation. The panel and VPN restart. Sign back in after the restart.
+
+Web installation uses a systemd socket on the host at the default installation path. The panel has no Docker socket access. Without systemd, use the terminal. Check errors with `sudo journalctl -u 'vanessa-update@*' -n 50`.
+
+### Select a version
+
+Use **9** in the menu or pass `--version` to the appropriate script. Replace `1.8.0` with a [published version](https://github.com/DanialSaebi/VanessaVPNPanel/releases). Before downgrading, create a full backup with **4**. Older versions can lack the Updates page or support for newer settings.
+
+Fresh server
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/get.sh | sh -s -- --version 1.8.0
+```
+
+Existing panel
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/DanialSaebi/VanessaVPNPanel/main/up.sh | sh -s -- --version 1.8.0
+```
+
+### Prebuilt images
+
+Linux amd64 deployments try the GitHub Container Registry images `ghcr.io/danialsaebi/vanessavpnpanel/panel` and `ghcr.io/danialsaebi/vanessavpnpanel/vpn` using the version number as the tag. If registry access fails, the installer tries the release archives, verifies SHA-256 and falls back to local builds. Configuration and certificates remain on the host.
 
 ### Releases
 
@@ -46,7 +73,7 @@ Installation and update use the [latest stable GitHub release](https://github.co
 
 Versions follow `MAJOR.MINOR.PATCH`. Breaking changes increment the major number, compatible features increment the minor number, and fixes increment the patch number.
 
-To publish a release, update `VERSION`, the panel and VPN image tags in `compose.yaml`, and `RELEASE_NOTES.md`. Commit and push the matching tag (for example, `v1.7.0`). GitHub Actions validates the version, runs the tests and publishes the release.
+To publish a release, update `VERSION`, the panel and VPN image tags in `compose.yaml`, and `RELEASE_NOTES.md`. Commit and push the matching tag (for example, `v1.8.0`). GitHub Actions validates the version, runs the tests and publishes the release.
 
 ### First installation
 
@@ -68,7 +95,7 @@ Edit **Domain groups**. In **Routing table**, select a group under **Match**, ch
 
 ```sh
 cd /opt/VanessaVPNPanel
-sh build.sh && docker compose up -d --no-build --pull never
+VANESSA_BUILD_LOCAL=1 sh build.sh && docker compose up -d --no-build --pull never
 docker compose logs -f --tail 50
 ```
 

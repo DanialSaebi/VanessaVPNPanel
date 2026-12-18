@@ -21,19 +21,19 @@ services:
   panel:
     <<: *default
     container_name: VanessaVPNPanel-panel
-    image: vanessavpnpanel/panel:1.7.0
+    image: vanessavpnpanel/panel:1.8.0
     build: {context: ., dockerfile: Panel}
     environment:
       TZ: Asia/Tehran
       PANEL_PORT: ${PANEL_PORT:-9443}
       VPN_BASE: ${VPN_BASE:-8443}
       DOMAIN: ${DOMAIN}
-    volumes: ["./data:/data","./routing.py:/routing.py:ro","./app.py:/app.py:ro","./admin_auth.py:/admin_auth.py:ro","./index.html:/index.html:ro","./account.html:/account.html:ro","./xray:/xray:ro"]
+    volumes: ["/var/lib/vanessa-updates:/var/lib/vanessa-updates:ro","./VERSION:/VERSION:ro","./releases.py:/releases.py:ro","./data:/data","./routing.py:/routing.py:ro","./app.py:/app.py:ro","./admin_auth.py:/admin_auth.py:ro","./index.html:/index.html:ro","./account.html:/account.html:ro","./xray:/xray:ro"]
     command: python -u /app.py
   openvpn:
     <<: *default
     container_name: VanessaVPNPanel-vpn
-    image: vanessavpnpanel/vpn:1.7.0
+    image: vanessavpnpanel/vpn:1.8.0
     build: .
     environment:
       TZ: "IRST-3:30"

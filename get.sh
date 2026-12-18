@@ -37,12 +37,24 @@ main() {
   fi
   apt-get -o Acquire::Retries=3 update </dev/null
   DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 --no-remove install -y git curl ca-certificates </dev/null
-  version=$(latest_release) || { echo "Cannot determine the latest stable release." >&2; exit 1; }
+  if [ "${1:-}" = --version ]; then
+    version=${2:-}
+    version=${version#v}
+    case "$version" in ''|*[!0-9.]*) echo "Invalid version." >&2; exit 1 ;; esac
+    printf '%s\n' "$version" | grep -Eq '^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$' || exit 1
+    published=$(curl -fsSL --max-time 20 --retry 2 "https://github.com/DanialSaebi/VanessaVPNPanel/releases/download/v$version/VERSION") || {
+      echo "Release unavailable." >&2; exit 1
+    }
+    [ "$published" = "$version" ] || { echo "Invalid release." >&2; exit 1; }
+  else
+    version=$(latest_release) || { echo "Cannot determine the latest stable release." >&2; exit 1; }
+  fi
   echo "Downloading VanessaVPNPanel v$version"
   git clone --depth 1 --branch "v$version" https://github.com/DanialSaebi/VanessaVPNPanel.git "$target"
   [ "$(cat "$target"/VERSION)" = "$version" ] || { echo "Release version mismatch." >&2; exit 1; }
+  [ "$(git -C "$target" describe --tags --exact-match)" = "v$version" ] || exit 1
   exec sh "$target/install.sh"
 }
 
-main </dev/tty
+main "$@" </dev/tty
 SCRIPT

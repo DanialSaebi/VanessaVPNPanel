@@ -1,11 +1,9 @@
-## VanessaVPNPanel v1.7.0
+## VanessaVPNPanel v1.8.0
 
-- The `vanessa` menu now compares the installed version with the latest stable GitHub release.
-- Install and update use published release tags. Press Enter to check for updates.
-- Manage services, follow logs, reset the administrator account and create or restore full backups from one menu.
+- Check the installed version and latest stable release under Administration → Updates. Install a published version after confirming the service interruption.
+- Choose a specific stable version from the terminal with `vanessa` option 9.
+- New installs and updates try prebuilt Linux amd64 images from GHCR and the release assets before falling back to local builds.
 
-### Upgrade
+Run `vanessa` and choose **2** to enable the Updates page on existing servers. Web installation requires systemd. Back up with option **4** before downgrading. Older releases may lack this page.
 
-Run `vanessa` and choose **2**. Existing users, settings and certificates are preserved. VPN connections briefly disconnect during the update.
-
-[English guide](https://github.com/DanialSaebi/VanessaVPNPanel/blob/v1.7.0/README.md) · [راهنمای فارسی](https://github.com/DanialSaebi/VanessaVPNPanel/blob/v1.7.0/README.fa.md)
+[English guide](https://github.com/DanialSaebi/VanessaVPNPanel/blob/v1.8.0/README.md) · [راهنمای فارسی](https://github.com/DanialSaebi/VanessaVPNPanel/blob/v1.8.0/README.fa.md)

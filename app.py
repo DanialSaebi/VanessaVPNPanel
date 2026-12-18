@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo
 from routing import settings,compile_policy,check
 from cryptography.fernet import Fernet, InvalidToken
 import logging,sys
-import admin_auth
+import admin_auth, releases
 import os,json,time,sqlite3,secrets,hashlib,threading,socket,re,subprocess
 from pathlib import Path
 
@@ -248,7 +248,7 @@ def change(d):
             if not pw and previous==ports:return
     else:check(op=='kick')
     if op in ('delete','edit','kick'):manage('kill '+name)
-PAGES={'overview','users','subscriptions','domain-groups','inbounds','outbounds','routing','dns','settings','panel-path','security'}
+PAGES={'overview','users','subscriptions','domain-groups','inbounds','outbounds','routing','dns','settings','panel-path','security','updates'}
 
 class PanelServer(ThreadingHTTPServer):
     def handle_error(self,request,client_address):
@@ -335,7 +335,7 @@ class Handler(BaseHTTPRequestHandler):
         cfg=settings()
         cfg['revision']=str(Path('settings').stat().st_mtime_ns)
         del cfg['outbounds'],cfg['rules'],cfg['groups']
-        self.send(dict(**cfg,adminName=admin_auth.credentials()[0],setup=Path('setup').exists(),vpnBase=vpn_base,path=panel_path()+"/",now=int(time.time()),domain=domain,users=users,up=healthy,initial=Path('initial').exists()))
+        self.send(dict(**cfg,release=releases.info(),adminName=admin_auth.credentials()[0],setup=Path('setup').exists(),vpnBase=vpn_base,path=panel_path()+"/",now=int(time.time()),domain=domain,users=users,up=healthy,initial=Path('initial').exists()))
     def do_POST(self):
         if not self.route():return
         if self.headers.get('Origin')!=origin or self.headers.get('Content-Type')!='application/json':return self.send({},403)
@@ -368,6 +368,16 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(cookie='')
                 if Path('setup').exists() and self.path!='/logout':
                     return self.send({},409)
+                if self.path=='/check-releases':
+                    return self.send(releases.info(force=True))
+                if self.path=='/install-release':
+                    try:
+                        accepted=releases.submit(d['version'])
+                    except OSError:
+                        return self.send({},503)
+                    if not accepted:return self.send({},409)
+                    log.info("Administrator requested release %s",d['version'])
+                    return self.send({},202)
                 if self.path=='/profile':
                     return self.send(profile(d.get('port','8443')),mime='application/x-openvpn-profile')
                 if self.path=='/subscription':
