@@ -402,14 +402,19 @@ $("onboard").onsubmit = async (e) => {
   }
 };
 let pollTimer;
+let waitingForUpdate = false;
 async function refresh() {
   if (busy || document.hidden) return;
   clearTimeout(pollTimer);
   busy = true;
   try {
     const res = await fetch("state", {
+      cache: "no-store",
       signal: AbortSignal.timeout(10000),
     });
+    if (refreshVersion(res)) return;
+    if (res.ok || res.status === 401)
+      waitingForUpdate = res.headers.get("X-Vanessa-Version") === "updating";
     if (res.status === 401) {
       $("wizard").hidden = true;
       $("onboard").reset();
@@ -497,7 +502,7 @@ async function refresh() {
     }
   } finally {
     busy = false;
-    if ($("login").hidden) pollTimer = setTimeout(refresh, 5000);
+    if ($("login").hidden || waitingForUpdate) pollTimer = setTimeout(refresh, 5000);
   }
 }
 function statusOf(r) {
@@ -976,5 +981,5 @@ function admin() {
 refresh();
 
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && $("login").hidden) refresh();
+  if (!document.hidden && ($("login").hidden || waitingForUpdate)) refresh();
 });

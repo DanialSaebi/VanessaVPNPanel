@@ -22,12 +22,18 @@ import {
   request,
 } from "./infrastructure/gateway.mjs";
 import { random, record, verify, vault, sha } from "./infrastructure/crypto.mjs";
-import { info } from "./infrastructure/releases.mjs";
+import { info, updateJob } from "./infrastructure/releases.mjs";
 import { diagnose } from "./infrastructure/diagnostics.mjs";
 import { subscription, changeUser, blocked, backup, restore, qr } from "./application/accounts.mjs";
 import { validHost, validVPN } from "../shared/network.mjs";
 process.umask(0o077);
 process.chdir("/data");
+const version = read("/VERSION").trim();
+const renderPage = (name) =>
+  read("/panel/web/" + name + ".html").replaceAll("__VERSION__", version);
+function versionHeader(res) {
+  res.setHeader("X-Vanessa-Version", updateJob().state === "running" ? "updating" : version);
+}
 const sessions = new Map(),
   attempts = new Map();
 let box,
@@ -100,7 +106,7 @@ function download(res, port, c) {
 async function subscriber(res, [, token, op, port]) {
   const [r] = await query("select * from users where subscription=$1", [sha(token)]);
   check(r, 404);
-  if (!op) return send(res, read("/panel/web/account.html"), 200, "text/html; charset=utf-8");
+  if (!op) return send(res, renderPage("account"), 200, "text/html; charset=utf-8");
   if (op === "qr") return send(res, await qr(origin + "/sub/" + token), 200, "image/svg+xml");
   const c = settings(),
     { online, healthy } = live(c),
@@ -187,7 +193,7 @@ async function handle(req, res) {
     if (["/favicon.svg", "/favicon.ico"].includes(path))
       return send(res, read("/panel/web/favicon.svg"), 200, "image/svg+xml");
     if (
-      /^\/assets\/((index|account)\.(css|js)|(management|network|updates|operations|outbounds)\.js)$/.test(
+      /^\/assets\/((index|account)\.(css|js)|(management|network|updates|operations|outbounds|version)\.js)$/.test(
         path,
       )
     )
@@ -200,6 +206,7 @@ async function handle(req, res) {
     const matched = path.match(
       /^\/sub\/([a-zA-Z0-9_-]{43})(?:\/(status|qr|password|profile\/(\d{4})))?$/,
     );
+    if (matched?.[2] === "status") versionHeader(res);
     if (matched) return subscriber(res, matched);
   }
   const base = prefix();
@@ -215,7 +222,7 @@ async function handle(req, res) {
       path,
     )
   )
-    return send(res, read("/panel/web/index.html"), 200, "text/html; charset=utf-8");
+    return send(res, renderPage("index"), 200, "text/html; charset=utf-8");
   const token = req.headers.cookie?.match(/(?:^|;\s*)__Host-session=([A-Za-z0-9_-]+)/)?.[1];
   const authorized = () => check(sessions.get(token) > now(), 401);
   const receipt = req.headers["x-operation"];
@@ -225,6 +232,7 @@ async function handle(req, res) {
     check(job, 404);
     return send(res, job);
   }
+  if (get && path === "/state") versionHeader(res);
   if (path !== "/login") authorized();
   if (get) {
     if (path === "/connection") return send(res, settings());

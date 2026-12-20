@@ -84,6 +84,7 @@ async function refresh() {
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
     });
+    if (refreshVersion(res)) return;
     if (!res.ok) throw Error();
     const d = await res.json();
     $("account").hidden = false;

@@ -46,7 +46,7 @@ Version 2 imports existing SQLite accounts into PostgreSQL 18 Alpine when needed
 If you previously ran the official 1.9 or 1.10 Compose file without the menu, run this once from the dedicated root-owned installation directory. Running `docker compose up -d` alone does not register host tools.
 
 ```sh
-docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:2.1.0 cat /bundle/connect.sh | sh
+docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:2.1.1 cat /bundle/connect.sh | sh
 ```
 
 ## Panel settings

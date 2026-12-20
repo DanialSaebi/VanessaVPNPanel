@@ -12,7 +12,7 @@ https://$host:9443 {
       disable_tlsalpn_challenge
     }
   }
-  @subscription path /host-activity /sub/* /assets/account.css /assets/account.js /favicon.svg
+  @subscription path /host-activity /sub/* /assets/version.js /assets/account.css /assets/account.js /favicon.svg
   reverse_proxy @subscription panel:8080
   respond 404
 }

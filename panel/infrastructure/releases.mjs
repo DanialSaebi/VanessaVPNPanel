@@ -2,6 +2,15 @@ import fs from "node:fs";
 import { read, control, now } from "./gateway.mjs";
 const cache = { checking: false, versions: [], checked: 0 };
 const order = (a, b) => a.localeCompare(b, "en", { numeric: true });
+export function updateJob() {
+  let job = {};
+  try {
+    job = JSON.parse(read(control + "status"));
+  } catch {}
+  if (job.state === "running" && now() - job.time > 3600) job.state = "failed";
+  return job;
+}
+
 export function info(force = false) {
   if (!cache.checking && now() - cache.checked > (force || cache.offline ? 60 : 600)) {
     cache.checking = true;
@@ -22,11 +31,7 @@ export function info(force = false) {
       .finally(() => Object.assign(cache, { checking: false, checked: now() }));
   }
   const current = read("/VERSION").trim();
-  let job = {};
-  try {
-    job = JSON.parse(read(control + "status"));
-  } catch {}
-  if (job.state === "running" && now() - job.time > 3600) job.state = "failed";
+  const job = updateJob();
   return {
     ...cache,
     current,
