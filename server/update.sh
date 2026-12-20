@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
 umask 077
+progress() {
+  if [ "${VANESSA_PROGRESS:-}" = 1 ]; then printf '%s\n' "$1" >&3; fi
+}
+progress prepare
 src=$(cd "$(dirname "$0")" && pwd)
 cd "${1:-/opt/VanessaVPNPanel}"
 test "$src" != "$PWD"
@@ -30,6 +34,7 @@ recover() {
   trap - EXIT INT TERM HUP
   set +e
   if [ "$phase" != prepare ]; then
+    progress rollback
     echo "Update failed. Restoring previous release." >&2
     if [ "$migration" = yes ] && [ -d postgres ]; then
       docker compose down
@@ -48,7 +53,12 @@ recover() {
       sh setup-updates.sh
       sh menu.sh --install-command
     fi
-    docker compose up -d --wait --wait-timeout 120 --no-build --pull never || echo "Rollback needs attention: $backup" >&2
+    if docker compose up -d --wait --wait-timeout 120 --no-build --pull never; then
+      progress reverted
+    else
+      progress recovery
+      echo "Rollback needs attention: $backup" >&2
+    fi
   fi
   if [ -n "$probe" ]; then docker rm -f "$probe" >/dev/null 2>&1; fi
   if [ -f "$candidate/docker-compose.yml" ]; then preview down -v >/dev/null 2>&1; fi
@@ -67,6 +77,7 @@ docker run --rm --network none --env-file .env "$image" sh -ec '
   openvpn --version >/dev/null
   test -x /opt/vpn
   xray version >/dev/null'
+progress snapshot
 if [ -f data/postgres.ready ]; then
   # Read the live database through the current socket without upgrading its schema.
   docker run --rm --network none --volumes-from "$(docker compose ps -q panel):ro" "$image" node --disable-warning=ExperimentalWarning /panel/main.mjs snapshot >"$backup/users.db"
@@ -83,9 +94,11 @@ done
 # Separate PostgreSQL cluster, socket and data. No public ports or host worker.
 sed -e '/container_name:/d' -e '/^  edge:/,/^  panel:/{ /^  panel:/!d; }' -e '/^  openvpn:/,$d' -e 's|,"/var/lib/vanessa-updates:/var/lib/vanessa-updates:ro"||' "$candidate/next.yml" >"$candidate/docker-compose.yml"
 sed -i 's|\./postgres:/var/lib/postgresql|preview-db:/var/lib/postgresql|; /^  pg-socket:$/a\  preview-db:' "$candidate/docker-compose.yml"
+progress preview
 preview up -d --wait --wait-timeout 90 --pull never panel
 preview exec -T panel node --disable-warning=ExperimentalWarning /panel/main.mjs preflight
 # Exercise the gateway against a disposable copy with no public network or ports.
+progress gateway
 probe=$(docker run -d --network none --tmpfs /data/pki:mode=0700 --device /dev/net/tun --cap-add NET_ADMIN \
   --volumes-from "$(preview ps -q panel)" --entrypoint /opt/entrypoint.sh "$image")
 for attempt in $(seq 1 45); do
@@ -109,15 +122,19 @@ for file in $files; do
   if [ "$file" = docker-compose.yml ]; then source="$candidate/next.yml"; fi
   install -m 600 "$source" "$file.new"
 done
+progress switch
 phase=switch
 if [ "$migration" = yes ]; then docker compose stop openvpn panel; fi
 for file in $files; do mv "$file.new" "$file"; done
 # Keep existing containers running until their replacement is needed.
 docker compose up -d --wait --wait-timeout 120 --no-build --pull never panel
+progress https
 docker compose up -d --wait --wait-timeout 100 --no-build --pull never edge
 docker compose exec -T edge curl -fsS --retry 8 --retry-delay 1 --retry-connrefused --max-time 3 http://127.0.0.1:2019/config/apps/http/servers/ >/dev/null
+progress vpn
 docker compose up -d --wait --wait-timeout 120 --no-build --pull never openvpn
 phase=manager
+progress manager
 sh setup-updates.sh
 sh menu.sh --install-command
 phase=prepare

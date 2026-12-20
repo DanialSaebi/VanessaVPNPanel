@@ -283,6 +283,9 @@ select_version() {
   fi
 }
 
+progress() {
+  if [ "${VANESSA_PROGRESS:-}" = 1 ]; then printf '%s\n' "$1" >&3; fi
+}
 bundle() {
   if [ -z "${1:-}" ]; then
     requested=$(latest_release) || { echo "No release metadata. Choose 9 for an exact version." >&2; return 1; }
@@ -291,7 +294,9 @@ bundle() {
   fi
   select_version "$requested"
   image=ghcr.io/danialsaebi/vanessavpnpanel/panel:$version
+  progress image
   docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"
+  progress bundle
   cid=$(docker create "$image")
   docker cp "$cid:/bundle/." "$tmp/"
   docker rm "$cid" >/dev/null
@@ -336,7 +341,7 @@ action() {
         return ;;
       9)
         echo "Releases: https://github.com/DanialSaebi/VanessaVPNPanel/releases"
-        printf '  Version (e.g. 2.0.0, Enter to cancel): '
+        printf '  Version (e.g. 2.1.0, Enter to cancel): '
         read -r selected || exit 0
         [ -n "$selected" ] || return
         mode=install

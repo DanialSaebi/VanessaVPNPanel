@@ -6,12 +6,13 @@ import { outbound, check } from "../domain/routing.mjs";
 import { command } from "./gateway.mjs";
 let busy = false;
 const last = new Map();
-export async function diagnose(link, speed) {
+export async function diagnose(link, speed, step = () => {}) {
   check(!busy && Date.now() - (last.get(speed) || 0) > (speed ? 30000 : 3000), 429);
   busy = true;
   last.set(speed, Date.now());
   let proc;
   try {
+    step("probe");
     const srv = net.createServer().listen(0, "127.0.0.1");
     await once(srv, "listening");
     const port = srv.address().port;
@@ -51,6 +52,7 @@ export async function diagnose(link, speed) {
     }
     const ip = trace.match(/^ip=(.*)$/m)?.[1];
     check(net.isIP(ip), 502);
+    step("latency");
     const times = [];
     for (let i = 0; i < 3; i++)
       times.push(+(await call("__down?bytes=0", ["-o", "/dev/null", "-w", "%{time_total}"])));
@@ -61,9 +63,11 @@ export async function diagnose(link, speed) {
     };
     if (speed) {
       const rate = ["-o", "/dev/null", "-w"];
+      step("download");
       result.download = Number(
         (+(await call("__down?bytes=5000000", [...rate, "%{speed_download}"])) * 8e-6).toFixed(2),
       );
+      step("upload");
       result.upload = Number(
         (
           +(await call(

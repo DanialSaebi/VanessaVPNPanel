@@ -1,8 +1,11 @@
 #include "db.hpp"
 #include <chrono>
 #include <fcntl.h>
+#include <poll.h>
 #include <set>
 #include <signal.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <sys/wait.h>
 #include <thread>
 #include <unistd.h>
@@ -60,6 +63,33 @@ void terminate(Jobs &jobs) {
     }
     jobs.clear();
 }
+// A live panel socket holds the pause. A crash closes it, so a stale path cannot
+// leave the gateway offline. A restarted supervisor also checks before binding.
+void pauseForRestore(Jobs &vpn) {
+    sockaddr_un addr{};
+    addr.sun_family = AF_UNIX;
+    snprintf(addr.sun_path, sizeof(addr.sun_path), "/data/restore.sock");
+    if (access(addr.sun_path, F_OK) != 0)
+        return;
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd < 0)
+        return;
+    if (connect(fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) == 0) {
+        terminate(vpn);
+        std::ifstream ports("/data/ports");
+        for (int port; ports >> port;)
+            unlink(("/data/status-" + std::to_string(port) + ".log").c_str());
+        if (send(fd, "paused\n", 7, MSG_NOSIGNAL) == 7) {
+            pollfd watch{fd, POLLIN, 0};
+            while (!stopping) {
+                int result = poll(&watch, 1, 500);
+                if (result > 0 || (result < 0 && errno != EINTR))
+                    break;
+            }
+        }
+    }
+    close(fd);
+}
 void listeners(Jobs &jobs) {
     std::ifstream mapping("/data/public-ports");
     int count = 0;
@@ -112,8 +142,10 @@ int supervise() {
             throw std::runtime_error("worker");
         scheduled.insert(pid);
         launch();
-        listeners(vpn);
         while (!stopping) {
+            pauseForRestore(vpn);
+            if (stopping)
+                break;
             const auto child = waitpid(-1, nullptr, WNOHANG);
             if (child > 0 && (proxy.erase(child) || vpn.erase(child) || scheduled.erase(child)))
                 throw std::runtime_error("service stopped");
@@ -123,11 +155,11 @@ int supervise() {
                 unlink("/data/reloading");
                 terminate(proxy);
                 launch();
-                if (mode == "all") {
+                if (mode == "all")
                     terminate(vpn);
-                    listeners(vpn);
-                }
             }
+            if (vpn.empty())
+                listeners(vpn);
             std::this_thread::sleep_for(1s);
         }
     } catch (...) {

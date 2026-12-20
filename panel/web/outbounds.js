@@ -31,12 +31,16 @@ function outboundTools(row, item) {
   const result = row.querySelector("output");
   const report = (text) => (result.textContent = text);
   const send = async (path, body) => {
-    const res = await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(55000),
-    });
+    const res = await operationFetch(
+      path,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(55000),
+      },
+      path === "diagnose" ? (body.speed ? "speed" : "diagnose") : null,
+    );
     if (!res.ok) throw Error(res.status);
     return res.json();
   };

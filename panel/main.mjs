@@ -1,3 +1,4 @@
+import { activity, track } from "./infrastructure/operations.mjs";
 import fs from "node:fs";
 import { createServer } from "node:http";
 import { isDeepStrictEqual } from "node:util";
@@ -174,6 +175,11 @@ async function handle(req, res) {
   let path = req.url.split("?")[0];
   const get = req.method === "GET";
   if (get) {
+    if (path === "/host-activity") {
+      const job = activity(req.headers["x-operation"]);
+      check(job, 404);
+      return send(res, job);
+    }
     if (path === "/health") {
       await query("select 1");
       return send(res);
@@ -181,7 +187,7 @@ async function handle(req, res) {
     if (["/favicon.svg", "/favicon.ico"].includes(path))
       return send(res, read("/panel/web/favicon.svg"), 200, "image/svg+xml");
     if (
-      /^\/assets\/((index|account)\.(css|js)|(management|network|updates|outbounds)\.js)$/.test(
+      /^\/assets\/((index|account)\.(css|js)|(management|network|updates|operations|outbounds)\.js)$/.test(
         path,
       )
     )
@@ -212,6 +218,13 @@ async function handle(req, res) {
     return send(res, read("/panel/web/index.html"), 200, "text/html; charset=utf-8");
   const token = req.headers.cookie?.match(/(?:^|;\s*)__Host-session=([A-Za-z0-9_-]+)/)?.[1];
   const authorized = () => check(sessions.get(token) > now(), 401);
+  const receipt = req.headers["x-operation"];
+  if (get && path === "/operation") {
+    authorized();
+    const job = activity(receipt, token);
+    check(job, 404);
+    return send(res, job);
+  }
   if (path !== "/login") authorized();
   if (get) {
     if (path === "/connection") return send(res, settings());
@@ -231,6 +244,7 @@ async function handle(req, res) {
   for await (const chunk of req) chunks.push(chunk);
   const d = JSON.parse(Buffer.concat(chunks));
   check(d?.constructor === Object);
+  const step = sessions.get(token) > now() ? track(receipt, token, res) : () => {};
   if (path === "/diagnose" || path === "/convert") {
     check(!exists("setup"));
     if (path === "/convert")
@@ -240,7 +254,7 @@ async function handle(req, res) {
       );
     const item = settings().outbounds.find((x) => x.tag === d.tag);
     check(item?.link);
-    return send(res, await diagnose(item.link, d.speed === true));
+    return send(res, await diagnose(item.link, d.speed === true, step));
   }
   const execute = async () => {
     if (path === "/login") {
@@ -307,9 +321,9 @@ async function handle(req, res) {
     }
     switch (path) {
       case "/backup":
-        return send(res, await backup(c, box));
+        return send(res, await backup(c, box, step));
       case "/restore":
-        return send(res, await restore(d, c, box));
+        return send(res, await restore(d, c, box, step));
       case "/subscription":
         return send(res, await subscription(d, box));
       case "/profile":
@@ -319,15 +333,17 @@ async function handle(req, res) {
       case "/install-release": {
         const r = info();
         check(r.versions.includes(d.version) && r.current !== d.version);
-        await request(d.version);
-        return send(res, {}, 202);
+        const id = await request(d.version);
+        return send(res, { id }, 202);
       }
       case "/domains":
         check(validHost(d.panel) && validVPN(d.vpn));
-        await request("domains:" + JSON.stringify({ DOMAIN: d.panel, VPN_DOMAIN: d.vpn }));
-        return send(res, {}, 202);
+        const domainJob = await request(
+          "domains:" + JSON.stringify({ DOMAIN: d.panel, VPN_DOMAIN: d.vpn }),
+        );
+        return send(res, { id: domainJob }, 202);
       case "/change":
-        await change(d, c);
+        await change(d, c, step);
         return send(res);
       default:
         check(false, 404);
@@ -340,7 +356,7 @@ async function handle(req, res) {
 function checkPassword(p) {
   check(typeof p === "string" && p.length >= 14 && p.length <= 128 && p.trim());
 }
-async function change(d, c) {
+async function change(d, c, step) {
   switch (d.op) {
     case "admin": {
       const saved = credentials(),
@@ -363,6 +379,7 @@ async function change(d, c) {
       write("settings", JSON.stringify(c));
       return;
     case "config": {
+      step("validate");
       const {
         outbounds,
         rules,
@@ -378,6 +395,7 @@ async function change(d, c) {
         { outbounds, rules, inbounds, dns, dnsRoute, filename, groups, publicPorts: mapping },
         remap || dns !== c.dns ? "all" : "proxy",
         remap,
+        step,
       );
       for (const k of Object.keys(c.inbounds))
         if (!Object.hasOwn(inbounds, k))

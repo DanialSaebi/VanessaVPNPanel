@@ -51,16 +51,31 @@ export function request(message, reply = "accepted") {
     socket
       .on("error", reject)
       .on("data", (b) => (result += b))
-      .on("end", () => (result === reply ? resolve() : reject(Error())));
+      .on("end", () => {
+        if (result === reply) return resolve();
+        if (reply === "accepted" && /^accepted:[a-f0-9]{48}$/.test(result))
+          return resolve(result.slice(9));
+        reject(Error());
+      });
   });
 }
-export async function configure(cfg, mode = "", remap = false) {
+export async function prepareConfig(cfg) {
   const mapping = validatePorts(publicPorts(cfg), panelPort);
   check(Object.keys(mapping).join() === Object.keys(cfg.inbounds).join());
   const { options, config } = compile(cfg);
   const json = JSON.stringify(config);
   await command("/xray", ["run", "-test", "-c", "stdin:"], json);
+  return { cfg, mapping, options, json };
+}
+export async function configure(cfg, mode = "", remap = false, step = () => {}) {
+  const prepared = await prepareConfig(cfg);
+  if (remap) step("ports");
+  const { mapping } = prepared;
   if (remap) await request("ports:" + JSON.stringify(mapping), "applied");
+  step("apply");
+  applyConfig(prepared, mode);
+}
+export function applyConfig({ cfg, mapping, options, json }, mode) {
   write("options.conf", options);
   write("ports", Object.keys(mapping).join(" "));
   write(

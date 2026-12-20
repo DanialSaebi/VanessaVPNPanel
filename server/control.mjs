@@ -1,6 +1,9 @@
 import fs from "node:fs";
 import net from "node:net";
-import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { createInterface } from "node:readline";
+import { once } from "node:events";
+import { spawn, execFileSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { domains, envMap, ports, render } from "./network.mjs";
 const read = (f) => fs.readFileSync(f, "utf8");
@@ -29,7 +32,46 @@ const docker = (...names) =>
   ]);
 const lock = (fd) =>
   execFileSync("flock", ["-n", "3"], { stdio: ["ignore", "ignore", "ignore", fd] });
-async function network(raw, socket) {
+function hostJob(file, version) {
+  const id = randomBytes(24).toString("hex"),
+    events = [];
+  function report(state, stage) {
+    const time = Math.floor(Date.now() / 1000);
+    if (stage) events.push({ stage, time });
+    save(file, JSON.stringify({ id, version, events, state, time }));
+  }
+  return { id, step: (stage) => report("running", stage), end: report };
+}
+
+// Only structured stage names travel over fd 3. Command output stays in the journal.
+async function install(raw, step) {
+  const proc = spawn("/bin/sh", ["/usr/local/lib/vanessa/menu.sh", "--update", "--version", raw], {
+    stdio: ["ignore", "inherit", "inherit", "pipe"],
+    env: { ...process.env, HOME: "/root", VANESSA_PROGRESS: "1" },
+  });
+  const result = once(proc, "close").catch(() => [1]);
+  const stages = new Set([
+    "image",
+    "bundle",
+    "prepare",
+    "snapshot",
+    "preview",
+    "gateway",
+    "switch",
+    "https",
+    "vpn",
+    "manager",
+    "rollback",
+    "reverted",
+    "recovery",
+  ]);
+  for await (const line of createInterface({ input: proc.stdio[3] })) {
+    if (stages.has(line)) step(line);
+  }
+  const [code] = await result;
+  if (code !== 0) throw Error();
+}
+async function network(raw, socket, job) {
   const fd = fs.openSync(".", "r");
   lock(fd);
   const domain = raw.startsWith("domains:"),
@@ -41,7 +83,8 @@ async function network(raw, socket) {
   const next = domain ? domains(old, payload) : render(old, payload, panel);
   const services = domain ? ["panel", "edge"] : ["openvpn"];
   if (domain) {
-    socket.end("accepted");
+    job.step("domains");
+    socket.end("accepted:" + job.id);
     await delay(2000);
   } else {
     const current = ports(JSON.parse(read("data/settings")), Number(settings.VPN_BASE || 8443));
@@ -54,8 +97,10 @@ async function network(raw, socket) {
   }
   save(file, next);
   try {
+    job?.step("restart");
     docker(...services);
     if (domain && payload.DOMAIN !== settings.DOMAIN) {
+      job.step("tls");
       const host = payload.DOMAIN;
       run(
         "curl",
@@ -77,8 +122,10 @@ async function network(raw, socket) {
     }
     if (!domain) socket.end("applied");
   } catch (e) {
+    job?.step("rollback");
     save(file, old);
     docker(...services);
+    job?.step("reverted");
     throw e;
   } finally {
     fs.closeSync(fd);
@@ -102,16 +149,24 @@ async function handle() {
       .on("close", () => reject(Error()));
   });
   socket.setTimeout(0);
-  if (raw.startsWith("ports:") || raw.startsWith("domains:")) return network(raw, socket);
+  if (raw.startsWith("ports:")) return network(raw, socket);
+  if (raw.startsWith("domains:")) {
+    const job = hostJob(folder + "domains");
+    try {
+      await network(raw, socket, job);
+      job.end("success");
+    } catch (e) {
+      job.end("failed");
+      socket.destroy();
+      throw e;
+    }
+    return;
+  }
   if (!/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(raw) || raw === read("VERSION").trim())
     return socket.destroy();
-  const report = (state) =>
-    save(
-      folder + "status",
-      JSON.stringify({ version: raw, time: Math.floor(Date.now() / 1000), state }),
-    );
-  report("running");
-  socket.end("accepted");
+  const job = hostJob(folder + "status", raw);
+  job.step("release");
+  socket.end("accepted:" + job.id);
   await delay(100);
   try {
     const item = JSON.parse(
@@ -123,13 +178,11 @@ async function handle() {
       ]),
     );
     if (item.draft || item.prerelease || item.tag_name !== "v" + raw) throw Error();
-    execFileSync("/bin/sh", ["/usr/local/lib/vanessa/menu.sh", "--update", "--version", raw], {
-      stdio: ["ignore", "inherit", "inherit"],
-      env: { ...process.env, HOME: "/root" },
-    });
-    report("success");
+    job.step("dependencies");
+    await install(raw, job.step);
+    job.end("success");
   } catch {
-    report("failed");
+    job.end("failed");
     throw Error();
   }
 }

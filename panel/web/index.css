@@ -1962,3 +1962,107 @@ tbody tr:hover {
 #form .dialogHeader {
   background: #15202e;
 }
+#operations {
+  position: fixed;
+  z-index: 90;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: min(390px, calc(100vw - 32px));
+  display: grid;
+  gap: 10px;
+  max-height: 80dvh;
+  overflow: auto;
+  border-radius: 16px;
+  box-shadow: 0 12px 40px #0005;
+}
+.activity {
+  padding: 18px;
+  background: linear-gradient(140deg, #172434, #101722);
+  border: 1px solid #ffffff24;
+  border-radius: 16px;
+}
+.activity header {
+  padding: 0;
+  height: auto;
+  background: none;
+  border: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.activity h2 {
+  font-size: 16px;
+}
+.activity p {
+  margin: 5px 0 0;
+  color: var(--mint);
+  font-size: 13px;
+}
+.activity[data-state="failed"] p,
+.activity li.failed,
+.releaseLog li.failed {
+  color: #ff9797;
+}
+.activity header button {
+  min-width: 32px;
+  height: 32px;
+  padding: 4px;
+  font-size: 19px;
+}
+.activity a {
+  display: block;
+  color: var(--mint);
+  margin-top: 12px;
+}
+.activity.mini :is(ol, a) {
+  display: none;
+}
+.releaseLog {
+  padding: 18px 26px;
+  border-top: 1px solid var(--line);
+}
+.releaseLog summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+:is(.activity, .releaseLog) ol {
+  position: relative;
+  padding: 12px 0 0;
+  margin: 14px 0 0;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 10px;
+  overflow: auto;
+  max-height: 47dvh;
+}
+:is(.activity, .releaseLog) li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+:is(.activity, .releaseLog) time {
+  margin-left: auto;
+  font: 11px monospace;
+  color: var(--muted);
+}
+:is(.activity, .releaseLog) b {
+  width: 18px;
+  text-align: center;
+  flex: none;
+}
+:is(.activity, .releaseLog) :is(.running, .success b) {
+  color: var(--mint);
+}
+:is(.activity, .releaseLog) .pending {
+  color: var(--muted);
+}
+.activity .spin,
+.releaseLog .spin {
+  display: block;
+}
+#decision .actions {
+  flex-wrap: wrap;
+}

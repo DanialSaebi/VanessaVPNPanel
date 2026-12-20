@@ -1,10 +1,11 @@
+import { withPausedVPN, waitForVPN } from "../infrastructure/maintenance.mjs";
 import { query, insert, fields, transaction } from "../infrastructure/database.mjs";
 import {
   command,
   now,
   disconnect,
-  live,
-  configure,
+  prepareConfig,
+  applyConfig,
   publicPorts,
   origin,
 } from "../infrastructure/gateway.mjs";
@@ -93,20 +94,27 @@ export async function subscription(d, v) {
   };
 }
 const secrets = ["vpn_secret", "link_secret"];
-export async function backup(c, v) {
+export async function backup(c, v, step = () => {}) {
+  step("export");
   const users = await query("select * from users order by username");
   for (const row of users) for (const k of secrets) if (row[k] != null) row[k] = v.decrypt(row[k]);
+  step("compress");
   return { archive: await pack({ config: c, users }) };
 }
-export async function restore(d, c, v) {
+export async function restore(d, c, v, step = () => {}) {
+  check(d.confirmDisconnect === true, 409);
+  step("validate");
   const { config, users } = await unpack(d.archive, d.phrase);
   check(
     Array.isArray(users) && Object.keys(config.inbounds).join() === Object.keys(c.inbounds).join(),
   );
   config.publicPorts = publicPorts(c);
+  const names = new Set();
   for (const row of users) {
     check(
       validName(row.username) &&
+        !names.has(row.username) &&
+        typeof row.pass === "string" &&
         fields.every((f) => Object.hasOwn(row, f)) &&
         [0, 1].includes(row.share_access),
     );
@@ -114,25 +122,39 @@ export async function restore(d, c, v) {
       typeof row.ports === "string" &&
         (!row.ports || row.ports.split(",").every((p) => Object.hasOwn(c.inbounds, p))),
     );
+    names.add(row.username);
     if (row.link_secret != null)
       check(
         /^[a-zA-Z0-9_-]{43}$/.test(row.link_secret) && sha(row.link_secret) === row.subscription,
       );
     for (const k of secrets) if (row[k] != null) row[k] = v.encrypt(row[k]);
   }
-  check(!live(c).online.size, 409);
-  let changed = false;
-  try {
-    await transaction(async (db) => {
-      await db.query("lock table users in access exclusive mode");
-      await db.query("delete from users");
-      for (const row of users) await insert(db, row);
-      await configure(config, "all");
-      changed = true;
-    });
-  } catch (e) {
-    if (changed) await configure(c, "all");
-    throw e;
-  }
-  return { count: users.length };
+  const next = await prepareConfig(config);
+  const previous = await prepareConfig(c);
+  step("pause");
+  let rolledBack = false;
+  await withPausedVPN(async () => {
+    let writing = false;
+    try {
+      await transaction(async (db) => {
+        step("import");
+        await db.query("lock table users in access exclusive mode");
+        await db.query("delete from users");
+        for (const row of users) await insert(db, row);
+        step("apply");
+        writing = true;
+        applyConfig(next, "all");
+      });
+    } catch (error) {
+      step("rollback");
+      if (writing) applyConfig(previous, "all");
+      rolledBack = true;
+      throw error;
+    }
+  }).catch(async (error) => {
+    if (rolledBack) step((await waitForVPN(c)) ? "reverted" : "unconfirmed");
+    throw error;
+  });
+  step("resume");
+  return { count: users.length, ready: await waitForVPN(config) };
 }

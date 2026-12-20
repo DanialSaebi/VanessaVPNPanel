@@ -32,4 +32,14 @@ sh build/prepare-images.sh
 docker build -t "ghcr.io/danialsaebi/vanessavpnpanel/panel:$(cat VERSION)" .
 ```
 
-For a release, update VERSION, image tags, compatibility scripts and release notes. Push the matching vMAJOR.MINOR.PATCH tag. CI verifies the SQLite import and portable snapshot before publishing.
+## Publish a release
+
+Use Linux with Node.js 24 and Git push access. From `main`, run `npm ci` once, stage the intended files and review the diff. Untracked files are excluded unless staged.
+
+```sh
+git add -p
+git diff --cached --stat
+sh build/release.sh 2.1.1 "Describe the changes"
+```
+
+Choose a new version each time. The script runs tests, updates version references, commits the staged changes and pushes the branch and tag together. Stage `RELEASE_NOTES.md` for custom notes or the summary becomes the release description. GitHub Actions builds and tests the images, then publishes the package and release. This does not deploy to a server.

@@ -46,7 +46,7 @@ Version 2 imports existing SQLite accounts into PostgreSQL 18 Alpine when needed
 If you previously ran the official 1.9 or 1.10 Compose file without the menu, run this once from the dedicated root-owned installation directory. Running `docker compose up -d` alone does not register host tools.
 
 ```sh
-docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:2.0.0 cat /bundle/connect.sh | sh
+docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:2.1.0 cat /bundle/connect.sh | sh
 ```
 
 ## Panel settings
@@ -58,7 +58,8 @@ docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:2.0.0 cat /bundle/conn
 - **Routing table** uses the first match. Place specific rules above All traffic. Iran lists are bundled.
 - **Users** creates a private link for each new account. Copy it from the row or open its QR code to replace or revoke it. The default link includes VPN credentials and profile downloads. Share it only with the account owner. Changing the password replaces full links. Older links remain valid but must be replaced to copy them again from Users.
 - **Security** requires the current admin password and two matching entries of the new password.
-- **Backups** downloads a compressed, unencrypted `.vvp` file with accounts, recorded usage, subscriptions and network settings. The file contains secrets. Store it privately. Only legacy encrypted backups require their original passphrase. Restore replaces these records, including previous link permissions. Disconnect users first and match the inbound IDs. Public ports, hostnames, admin credentials and certificates stay on the destination server. Use the full CLI backup for disaster recovery.
+- **Server activity** shows live steps, timestamps and failures during updates, network changes, connection tests and backups. Reopen **Updates** after signing in to see the last installation log.
+- **Backups** downloads a compressed, unencrypted `.vvp` file with accounts, recorded usage, subscriptions and network settings. The file contains secrets. Store it privately. Only legacy encrypted backups require their original passphrase. Restore replaces these records, including previous link permissions. Inbound IDs must match. After confirmation and validation, the gateway disconnects clients and blocks reconnections until the restore finishes. Public ports, hostnames, admin credentials and certificates stay on the destination server. Use the full CLI backup for disaster recovery.
 
 ## Deployment and development
 

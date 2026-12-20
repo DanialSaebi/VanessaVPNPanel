@@ -39,6 +39,14 @@ function updates() {
             <p id="releaseJob" role="status"></p>
             <button class="primary" type="button" id="installRelease">${icon("download")} Install</button>
           </div></section>`;
+  if (r.job.events?.length) {
+    const log = document.createElement("details");
+    log.className = "releaseLog";
+    log.open = running || r.job.state === "failed";
+    log.innerHTML =
+      "<summary>Installation log</summary><ol>" + timeline("install-release", r.job) + "</ol>";
+    editor.querySelector(".save").before(log);
+  }
   const select = $("releaseVersion"),
     action = $("installRelease");
   if (!r.enabled)
@@ -66,7 +74,9 @@ function updates() {
       {
         running: "Installing v" + r.job.version + "… Sign in again after restart.",
         success: "Installed v" + r.job.version + " successfully.",
-        failed: "Installation failed. Check the server journal.",
+        failed: r.job.events?.length
+          ? "Installation failed. Review the installation log for the last step."
+          : "Installation failed. Check the server journal.",
       }[r.job.state] || "";
   job.classList.toggle("bad", r.job.state === "failed");
   const older = () => select.value.localeCompare(r.current, "en", { numeric: true }) < 0;

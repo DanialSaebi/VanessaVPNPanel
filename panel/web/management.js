@@ -81,7 +81,7 @@ function backups() {
  <div class="backupGrid">
  <div><i class="noticeMark">${icon("download")}</i><h2>Download</h2><p>Create a compressed copy of the current data.</p>
  <button class="primary" type="submit" id="exportFile">Download backup</button></div>
- <div><i class="noticeMark">${icon("archive")}</i><h2>Restore</h2><p>Disconnect users first. Inbound IDs must match. Server domains and public ports stay unchanged.</p>
+ <div><i class="noticeMark">${icon("archive")}</i><h2>Restore</h2><p>All VPN sessions will disconnect during restore. Inbound IDs must match. Server domains and public ports stay unchanged.</p>
  <input aria-label="Select backup" id="restoreFile" type="file" accept=".vvp"><button id="importFile" type="submit" disabled>Restore backup</button></div>
  </div><p role="status" id="backupResult"></p></div></section>`;
   privateFields(editor);
@@ -111,10 +111,10 @@ function backups() {
     if (
       restore &&
       !(await decide(
-        "Replace users and settings?",
+        "Disconnect all VPN users and restore?",
         source.name +
-          "\nThis overwrites current users, usage, subscription links and network settings. Download a backup first.",
-        "Restore",
+          "\nAll clients will disconnect. Reconnection is paused until the restore finishes. Continue?\n\nThis replaces current users, usage, subscription links and network settings. Download a backup first.",
+        "Disconnect and restore",
       ))
     )
       return;
@@ -130,17 +130,31 @@ function backups() {
           reader.onerror = reject;
           reader.readAsDataURL(source);
         });
-      const response = await fetch(restore ? "restore" : "backup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ archive, phrase: restore ? phrase.value : undefined }),
-      });
+      const response = await operationFetch(
+        restore ? "restore" : "backup",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            archive,
+            confirmDisconnect: restore,
+            phrase: restore ? phrase.value : undefined,
+          }),
+        },
+        restore ? "restore" : "backup",
+      );
       if (response.status === 409)
-        return (result.textContent = "Disconnect all VPN users before restoring.");
+        return (result.textContent = "Confirm disconnection before restoring.");
+      if (response.status === 503)
+        return (result.textContent = "VPN pause was not confirmed. No accounts were replaced.");
       if (!response.ok) throw Error();
       const data = await response.json();
       if (restore) {
-        result.textContent = "Restored " + data.count + " users and network settings.";
+        result.textContent =
+          "Restored " +
+          data.count +
+          " users and network settings." +
+          (data.ready ? " VPN is ready." : " Check VPN health.");
         file.value = "";
         $("legacyPhrase").hidden = true;
         await refresh();

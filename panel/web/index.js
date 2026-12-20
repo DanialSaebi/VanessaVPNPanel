@@ -163,12 +163,24 @@ async function post(path, data = {}, btn) {
       (path === "login" ? "Signing in…" : path === "logout" ? "Signing out…" : "Saving…");
   }
   try {
-    const res = await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-      signal: AbortSignal.timeout(data.op === "config" ? 110000 : 15000),
-    });
+    let kind = null;
+    if (path === "install-release" || path === "domains") kind = path;
+    if (data.op === "config") {
+      const remap =
+        data.publicPorts && JSON.stringify(data.publicPorts) !== JSON.stringify(state.publicPorts);
+      kind = remap ? "ports" : "config";
+    }
+    const res = await operationFetch(
+      path,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        signal: AbortSignal.timeout(data.op === "config" ? 110000 : 15000),
+      },
+      kind,
+      path === "domains" ? $("nextAddress").textContent : null,
+    );
     if (!res.ok) {
       if (res.status === 401 && path !== "login") {
         location.reload();
