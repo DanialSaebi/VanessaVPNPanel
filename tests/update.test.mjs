@@ -34,6 +34,16 @@ test("Shared devices must fit every concurrent allocation", () => {
 test("Move the preview to the backup volume when the install volume is tight", () => {
   assert.equal(planSpace({ ...common, install: disk("other", 6) }, data).stage, "backup");
 });
+test("Only move preview files if the backup volume can fit all concurrent writes", () => {
+  const disks = { install: disk("app", 6), backup: disk("backup", 40), docker: root };
+  assert.equal(planSpace(disks, data).error, "space:install,preview:30:6");
+  assert.equal(planSpace({ ...disks, backup: disk("backup", 41) }, data).stage, "backup");
+  const shared = disk("backup", 170);
+  assert.equal(
+    planSpace({ ...disks, backup: shared, docker: shared }, data).error,
+    "space:install,preview:30:6",
+  );
+});
 test("Container storage and SQLite migration are counted separately", () => {
   const disks = { ...common, install: disk("other", 64) };
   assert.equal(planSpace(disks, data).stage, "install");
@@ -42,7 +52,7 @@ test("Container storage and SQLite migration are counted separately", () => {
 });
 test("Second pass uses snapshot bytes and excludes the saved backup", () => {
   const disks = { ...common, backup: disk("backup", 1) };
-  assert.match(planSpace(disks, data).error, /^space:backup:/);
+  assert.equal(planSpace(disks, data).error, "space:backup:17:1");
   assert.equal(planSpace(disks, { ...data, measured: true }).stage, "install");
   assert.match(
     planSpace(common, { ...data, measured: true, database: 5000 * MiB }).error,

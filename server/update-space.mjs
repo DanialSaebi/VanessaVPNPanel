@@ -17,31 +17,39 @@ export function planSpace(disks, { database, settings, bundle, saved, measured, 
     backup: measured ? 0 : saved + snapshot + 2 * MiB,
     docker: cluster,
   };
-  function evaluate(stage) {
-    const groups = new Map();
-    for (const [role, size] of Object.entries({ ...needs, preview })) {
-      if (!size) continue;
-      const { dev, free } = disks[role === "preview" ? stage : role];
-      const group = groups.get(dev) || { roles: [], free, needed: 0 };
-      group.free = Math.min(group.free, free);
-      group.roles.push(role);
-      group.needed += size;
-      groups.set(dev, group);
-    }
-    const short = [...groups.values()].find((g) => g.free < g.needed);
-    if (!short) return { stage };
-    return {
-      error: [
-        "space",
-        short.roles.join(","),
-        Math.ceil(short.needed / MiB),
-        Math.floor(short.free / MiB),
-      ].join(":"),
-    };
+  const groups = new Map();
+  function volume({ dev, free }) {
+    if (!groups.has(dev)) groups.set(dev, { roles: [], free, needed: 0 });
+    const group = groups.get(dev);
+    group.free = Math.min(group.free, free);
+    return group;
   }
-  const preferred = evaluate("install");
-  if (preferred.stage || disks.install.dev === disks.backup.dev) return preferred;
-  return evaluate("backup");
+  for (const [role, size] of Object.entries(needs)) {
+    if (!size) continue;
+    const group = volume(disks[role]);
+    group.roles.push(role);
+    group.needed += size;
+  }
+  // Only relocate the preview when it fits alongside the backup and any
+  // Docker allocations on that device. Never charge a rejected location.
+  const install = volume(disks.install);
+  const backup = volume(disks.backup);
+  const fits = (group) => group.free >= group.needed + preview;
+  const stage = !fits(install) && fits(backup) ? "backup" : "install";
+  const selected = stage === "backup" ? backup : install;
+  selected.roles.push("preview");
+  selected.needed += preview;
+
+  const short = [...groups.values()].find((g) => g.free < g.needed);
+  if (!short) return { stage };
+  return {
+    error: [
+      "space",
+      short.roles.join(","),
+      Math.ceil(short.needed / MiB),
+      Math.floor(short.free / MiB),
+    ].join(":"),
+  };
 }
 
 function disk(dir) {
