@@ -351,7 +351,7 @@ action() {
         return ;;
       9)
         echo "Releases: https://github.com/DanialSaebi/VanessaVPNPanel/releases"
-        printf '  Version (e.g. 2.2.2, Enter to cancel): '
+        printf '  Version (e.g. 2.2.3, Enter to cancel): '
         read -r selected || exit 0
         [ -n "$selected" ] || return
         mode=install

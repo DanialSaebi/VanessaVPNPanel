@@ -64,14 +64,14 @@ Run `vanessa` to open the menu. Cancelling an operation returns to the menu.
 
 Before upgrading, run `vanessa` and choose **4** for a full ZIP. Store it privately. Choose **2** or **System → Updates** to upgrade. The installer tests a copy of the database, panel and VPN before switching. A failed preflight leaves the running services alone. The final switch can interrupt connections briefly. If startup fails, the installer tries to restore the previous release.
 
-Updates estimate space for the backup, installation and Docker storage, then check again using the actual snapshot size. The preview runs from the installation or backup filesystem. A small `/tmp` is supported. **System → Updates** shows the failed step, available diagnostics and rollback outcome for updates started from 2.2.2 or later.
+Updates estimate space for the backup, installation and Docker storage, then check again using the actual snapshot size. The preview runs from the installation or backup filesystem. A small `/tmp` is supported. **System → Updates** shows the failed step, available diagnostics and rollback outcome for updates started from 2.2.3 or later.
 
 Version 2 imports existing SQLite accounts into PostgreSQL 18 Alpine when needed. The version selector supports 2.0.0 and later. Versions before 2.2 require automatic HTTPS on TCP 80. To return to 1.x, restore a trusted full ZIP from before the upgrade with **5**.
 
 If you previously ran the official 1.9 or 1.10 Compose file without the menu, run this once from the dedicated root-owned installation directory. Running `docker compose up -d` alone does not register host tools.
 
 ```sh
-docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:2.2.2 cat /bundle/connect.sh | sh
+docker run --rm ghcr.io/danialsaebi/vanessavpnpanel/panel:2.2.3 cat /bundle/connect.sh | sh
 ```
 
 ## Panel settings
