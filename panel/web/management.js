@@ -20,7 +20,7 @@ async function shareUser(user, copyOnly = false, action = "read", access = false
     if (current !== "users") return;
     if (copyOnly && data.url) {
       try {
-        await navigator.clipboard.writeText(data.url);
+        await clipboardText(data.url);
         return msg("Subscription link copied.");
       } catch {
         return shareUser(user);
@@ -143,6 +143,9 @@ function backups() {
         },
         restore ? "restore" : "backup",
       );
+      if (response.status === 423)
+        return (result.textContent = "A deployment is running. Try again after it completes.");
+      if (response.status === 507) return (result.textContent = "Free disk space and try again.");
       if (response.status === 409)
         return (result.textContent = "Confirm disconnection before restoring.");
       if (response.status === 503)

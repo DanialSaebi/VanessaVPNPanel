@@ -8,7 +8,7 @@ if [ "$(pwd -P)" != "$root" ] || [ ! -d /run/systemd/system ]; then
   exit 0
 fi
 install -d -m 755 /usr/local/lib/vanessa
-install -m 600 network.mjs menu.sh control.mjs /usr/local/lib/vanessa/
+install -m 600 access.mjs certificates.mjs network.mjs menu.sh control.mjs /usr/local/lib/vanessa/
 install -d -m 700 /var/lib/vanessa-updates
 if [ "$root" = /opt/VanessaVPNPanel ]; then
   rm -f /var/lib/vanessa-updates/custom-path
@@ -41,7 +41,25 @@ StandardOutput=journal
 StandardError=journal
 UMask=0077
 UNIT
+cat >/etc/systemd/system/vanessa-cert.service <<'UNIT'
+[Unit]
+Description=Reload renewed VanessaVPNPanel certificates
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/node /usr/local/lib/vanessa/control.mjs sync
+UMask=0077
+UNIT
+cat >/etc/systemd/system/vanessa-cert.timer <<'UNIT'
+[Unit]
+Description=Check VanessaVPNPanel certificate renewal
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+[Install]
+WantedBy=timers.target
+UNIT
 systemctl daemon-reload
+systemctl enable --now vanessa-cert.timer
 systemctl enable --now vanessa-update.socket
 systemctl is-active --quiet vanessa-update.socket
 test -S /var/lib/vanessa-updates/request.sock

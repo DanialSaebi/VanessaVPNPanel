@@ -136,12 +136,29 @@
             data-icon="menu"
             onclick="drawer(true)"
           ></button>
+          <button
+            class="flat desktopToggle"
+            id="compact"
+            aria-label="Toggle navigation"
+            data-icon="menu"
+          ></button>
           <div class="row crumb">
             <i data-icon="panel"></i><span id="group"></span><i data-icon="chevron"></i
             ><b id="crumb"></b>
           </div>
           <div class="grow"></div>
-          <button id="sync" class="flat" onclick="refresh()" aria-label="Refresh dashboard">
+          <button
+            class="flat"
+            id="commands"
+            title="Find a page (Ctrl + K)"
+            aria-label="Find page"
+            data-icon="search"
+          ></button
+          ><select id="theme" aria-label="Theme">
+            <option value="system">System</option>
+            <option value="dark">Dark</option>
+            <option value="light">Light</option></select
+          ><button id="sync" class="flat" onclick="refresh()" aria-label="Refresh dashboard">
             <span id="updated"></span><i class="pulse"></i><b id="liveLabel">Live</b>
           </button>
         </header>
@@ -193,6 +210,7 @@
                 <div id="bars" aria-label="Traffic by user, up to ten largest totals"></div>
               </div>
             </div>
+            <div id="systemSummary"></div>
             <div class="panels">
               <section class="card">
                 <div class="panelHead row between">
@@ -248,10 +266,10 @@
                     type="search"
                     placeholder="Search users"
                     aria-label="Search users"
-                    oninput="render()"
+                    oninput="filterUsers()"
                   />
                 </div>
-                <select id="filter" aria-label="Filter by status" onchange="render()">
+                <select id="filter" aria-label="Filter by status" onchange="filterUsers()">
                   <option value="">All statuses</option>
                   <option>Online</option>
                   <option>Offline</option>
@@ -260,6 +278,7 @@
                   <option>Suspended</option>
                 </select>
               </div>
+              <div id="directoryTools"></div>
               <table id="table">
                 <thead>
                   <tr>
@@ -273,6 +292,7 @@
                 </thead>
                 <tbody id="rows"></tbody>
               </table>
+              <div id="pager" class="row between"></div>
               <div id="empty" class="empty" hidden>
                 <div class="ico" data-icon="users"></div>
                 <h2 id="emptyTitle"></h2>
@@ -306,6 +326,9 @@
     <script src="/assets/outbounds.js?v=__VERSION__"></script>
     <script src="/assets/updates.js?v=__VERSION__"></script>
     <script src="/assets/network.js?v=__VERSION__"></script>
+    <script src="/assets/ssl.js?v=__VERSION__"></script>
+    <script src="/assets/console.js?v=__VERSION__"></script>
+    <script src="/assets/workspace.js?v=__VERSION__"></script>
     <script src="/assets/index.js?v=__VERSION__"></script>
   </body>
 </html>

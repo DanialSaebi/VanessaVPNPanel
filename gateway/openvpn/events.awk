@@ -12,7 +12,7 @@ source == "HTTPS" {
     else if (/certificate obtained successfully/) event("INFO","Certificate issued")
     else if (/HTTP\/[23] skipped/) next
     else if (/"level":"error"|"level":"fatal"|^Error:/) {
-        if (/certificate|acme/) event("ERROR","Certificate request failed. Check DNS and TCP 80")
+        if (/certificate|acme/) event("ERROR","Certificate request failed. Check DNS, certificate and ACME ports")
         else if (/dial tcp|upstream/) event("ERROR","Panel unreachable")
         else event("ERROR","Gateway error. Check Caddy configuration")
     }

@@ -41,7 +41,7 @@ async function copy(btn, password) {
       value = (await res.json()).password;
     }
     if (document.hidden || $("access").hidden || $("account").hidden) return;
-    await navigator.clipboard.writeText(value);
+    await clipboardText(value);
     btn.textContent = "Copied";
   } catch {
     btn.textContent = "Retry";

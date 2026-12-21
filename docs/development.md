@@ -3,10 +3,10 @@
 | Directory | Responsibility |
 | --- | --- |
 | `panel/domain` | Routing rules, VLESS serialization and validation |
-| `panel/application` | Account commands, subscriptions and compact backups |
-| `panel/infrastructure` | PostgreSQL repository, migration, OpenVPN and Xray probes |
+| `panel/application` | Account commands, templates, directory, subscriptions and compact backups |
+| `panel/infrastructure` | PostgreSQL repository, migration, OpenVPN and Xray probes, monitoring and live streams |
 | `panel/web` | HTML, CSS and JavaScript |
-| `shared` | Host and panel contracts for ports, domains, releases and credentials |
+| `shared` | Host and panel contracts for ports, TLS modes, domains, releases and credentials |
 | `server` | Host installation, systemd request handler, upgrades and recovery |
 | `gateway/native` | C++20 supervisor, authentication, accounting and scheduled quota checks |
 | `build` | Image preparation, formatting and release checks |
@@ -21,6 +21,7 @@ sh build/format.sh write
 sh build/format.sh check
 npm ci --ignore-scripts
 sh build/prepare-images.sh
+sh build/lint.sh
 npm test
 DOMAIN=example.org docker compose config -q
 ```

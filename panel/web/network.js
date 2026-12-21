@@ -130,7 +130,7 @@ async function settings(section) {
         msg("Save deletions before adding another inbound. Up to eight are supported.");
         return;
       }
-      const count = state.users.filter((r) => r.ports.split(",").includes(item.port)).length;
+      const count = state.members?.[item.port] || 0;
       row.innerHTML = `<div class="row"><i class="ico">${icon("incoming")}</i><div class="grow"><b>OpenVPN</b><small>${count} assigned user${count === 1 ? "" : "s"}</small></div>${remove}</div>
        <label>Name<input required name="name" maxlength="32" value="${esc(item.name || "")}" placeholder="Listener name"></label>
        <input type="hidden" name="port" value="${item.port || available[0]}">
@@ -184,7 +184,8 @@ async function settings(section) {
     <small>Use a separate DNS-only VPN hostname. The host is a profile default. Existing profiles still work while their address and port reach this server. Keep old panel DNS records for existing subscription links.</small>
     <div class="tools"><output id="nextAddress"></output><button type="button" class="flat" id="copyNext">Copy address</button></div>`;
     const address = () =>
-      "https://" +
+      location.protocol +
+      "//" +
       editor.elements.panel.value.trim().toLowerCase() +
       (location.port ? ":" + location.port : "") +
       state.path;
@@ -247,7 +248,12 @@ async function settings(section) {
       if (changed) {
         const panel = out.panel.trim().toLowerCase(),
           vpn = out.vpn.trim().toLowerCase();
-        if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(panel))
+        if (panel !== state.domain && state.access.mode !== "auto")
+          return ($("err").textContent = "Change the public hostname in SSL Manager.");
+        if (
+          panel !== state.domain &&
+          !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(panel)
+        )
           return ($("err").textContent = "Enter a panel hostname and a VPN hostname or IP.");
         if (!state.release.enabled)
           return ($("err").textContent = "Enable the host service in Updates first.");
@@ -299,7 +305,7 @@ async function settings(section) {
           dns: "Check your resolver addresses.",
           profile: "Use letters, numbers, spaces, periods, underscores and hyphens.",
           inbounds:
-            "Choose unused TCP ports, check the host service and remove rules referencing deleted inbounds.",
+            "Choose unused TCP ports, check the host service and remove rules or templates referencing deleted inbounds.",
           outbounds:
             "Check names and VLESS links. Remove routing and DNS references before deleting an outbound.",
           rules: "Check destinations and outbound names. Iran rules require the Iran lists.",

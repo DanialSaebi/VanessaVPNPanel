@@ -30,6 +30,11 @@ export async function withPausedVPN(action, path = "restore.sock", timeout = 120
       );
       server.once("close", () => clearTimeout(timer));
     });
+    if (
+      fs.existsSync("deployment.lock") &&
+      Date.now() - fs.statSync("deployment.lock").mtimeMs < 3600000
+    )
+      throw Object.assign(Error("Update in progress"), { status: 423 });
     return await action();
   } finally {
     server.close();

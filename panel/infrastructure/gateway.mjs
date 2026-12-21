@@ -7,7 +7,9 @@ import groups from "../domain/groups.mjs";
 import { ports, validatePorts } from "../../shared/network.mjs";
 export const { DOMAIN: domain, VPN_DOMAIN: vpnDomain = domain } = process.env;
 export const panelPort = Number(process.env.PANEL_PORT || 9443),
-  origin = "https://" + domain + (panelPort === 443 ? "" : ":" + panelPort);
+  origin = new URL(
+    (process.env.SSL_MODE === "http" ? "http" : "https") + "://" + domain + ":" + panelPort,
+  ).origin;
 export const now = () => Math.floor(Date.now() / 1000),
   read = (f) => fs.readFileSync(f, "utf8"),
   exists = fs.existsSync;
@@ -61,6 +63,10 @@ export function request(message, reply = "accepted") {
 }
 export async function prepareConfig(cfg) {
   const mapping = validatePorts(publicPorts(cfg), panelPort);
+  if (process.env.SSL_MODE === "proxy")
+    check(!Object.values(mapping).includes(Number(process.env.PROXY_PORT)));
+  if ((process.env.SSL_MODE || "auto") === "auto" && process.env.ACME_PORTS?.includes("443"))
+    check(!Object.values(mapping).includes(443));
   check(Object.keys(mapping).join() === Object.keys(cfg.inbounds).join());
   const { options, config } = compile(cfg);
   const json = JSON.stringify(config);
@@ -88,8 +94,13 @@ export function applyConfig({ cfg, mapping, options, json }, mode) {
   write("settings", JSON.stringify(cfg));
   if (mode) write("reload", exists("reload") && read("reload") === "all" ? "all" : mode);
 }
+let lastLive;
 export function live(c) {
-  const online = new Map();
+  const key = Object.keys(c.inbounds).join();
+  if (lastLive?.key === key && Date.now() - lastLive.time < 900) return lastLive;
+
+  const online = new Map(),
+    sessions = new Map();
   let healthy = true;
   for (const k of Object.keys(c.inbounds)) {
     try {
@@ -100,13 +111,14 @@ export function live(c) {
       check(end >= 3);
       for (const l of lines.slice(3, end)) {
         const [name, , rx, tx] = l.split(",");
+        sessions.set(name, (sessions.get(name) || 0) + 1);
         online.set(name, (online.get(name) || 0) + Number(rx) + Number(tx));
       }
     } catch {
       healthy = false;
     }
   }
-  return { online, healthy };
+  return (lastLive = { online, sessions, healthy, key, time: Date.now() });
 }
 export function disconnect(name, c) {
   check(/^[a-zA-Z0-9_-]{1,32}$/.test(name));

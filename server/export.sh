@@ -2,6 +2,12 @@
 set -eu
 cd "$(dirname "$0")"
 umask 077
+available=$(df -Pk .. | awk 'END{print $4}')
+need=$(docker image inspect --format '{{.Size}}' $(docker compose config --images | sort -u) | awk '{n+=$1} END{print int(n/1024)+65536}')
+test "$available" -gt "$need" || {
+  echo "Insufficient free space for backup." >&2
+  exit 1
+}
 file="$(dirname "$PWD")/VanessaVPNPanel-$(date +%Y%m%d-%H%M%S).zip"
 test ! -e "$file"
 tmp=$(mktemp -d)

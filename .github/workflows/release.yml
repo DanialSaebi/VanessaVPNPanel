@@ -37,6 +37,8 @@ jobs:
         run: |
           sh build/prepare-images.sh
           npm ci --ignore-scripts --no-audit --no-fund
+          sh build/lint.sh
+          npx --yes prettier@3.9.6 --check 'panel/**/*.{mjs,js,html,css}' '{server,shared,tests}/*.mjs'
           npm test
           DOMAIN=example.org docker compose config -q
       - name: Build Linux amd64 images

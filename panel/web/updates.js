@@ -53,7 +53,7 @@ function updates() {
     $("copyConnect").onclick = async () => {
       const field = $("connectCommand");
       try {
-        await navigator.clipboard.writeText(field.value);
+        await clipboardText(field.value);
         msg("Command copied.");
       } catch {
         field.select();
@@ -81,16 +81,23 @@ function updates() {
   job.classList.toggle("bad", r.job.state === "failed");
   const older = () => select.value.localeCompare(r.current, "en", { numeric: true }) < 0;
   select.onchange = () => {
-    action.disabled = !r.enabled || running || !select.value || select.value === r.current;
+    const unsupported =
+      select.value &&
+      select.value.localeCompare("2.2.0", "en", { numeric: true }) < 0 &&
+      (state.access.mode !== "auto" || !state.access.challenges.includes("80"));
+    action.disabled =
+      unsupported || !r.enabled || running || !select.value || select.value === r.current;
     action.textContent =
       select.value && select.value !== r.current ? "Install v" + select.value : "Install";
-    $("releaseHelp").textContent = !r.enabled
-      ? "Connect this installation to enable web updates and the vanessa command."
-      : !select.value
-        ? "Waiting for the release list."
-        : older()
-          ? "Downgrading may remove features. Create a full backup with vanessa option 4 first."
-          : "Settings and the database are backed up before replacement. VPN connections briefly disconnect.";
+    $("releaseHelp").textContent = unsupported
+      ? "This release requires automatic HTTPS on port 80. Check SSL Manager before downgrading."
+      : !r.enabled
+        ? "Connect this installation to enable web updates and the vanessa command."
+        : !select.value
+          ? "Waiting for the release list."
+          : older()
+            ? "Downgrading may remove features. Create a full backup with vanessa option 4 first."
+            : "Settings and the database are backed up before replacement. VPN connections briefly disconnect.";
   };
   select.onchange();
   $("checkRelease").disabled = !!r.checking;

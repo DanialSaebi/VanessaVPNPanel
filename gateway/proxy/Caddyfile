@@ -1,7 +1,7 @@
 https://{$DOMAIN}:9443 {
 	tls {
 		issuer acme {
-			disable_tlsalpn_challenge
+			# HTTP-01 and TLS-ALPN-01
 		}
 	}
 	encode gzip

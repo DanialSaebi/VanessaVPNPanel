@@ -15,7 +15,7 @@ if [ -x /usr/local/bin/vanessa ] && grep -q '^deploy() {' /usr/local/bin/vanessa
   exec /usr/local/bin/vanessa --update "$@"
 fi
 command -v docker >/dev/null || { echo "Run the VanessaVPNPanel server menu to install Docker first." >&2; exit 1; }
-version=2.1.1
+version=2.2.0
 if [ "${1:-}" = --version ]; then version=${2#v}; fi
 case "$version" in *[!0-9.]*|'') exit 1 ;; esac
 image=ghcr.io/danialsaebi/vanessavpnpanel/panel:$version

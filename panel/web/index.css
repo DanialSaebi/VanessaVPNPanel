@@ -2066,3 +2066,366 @@ tbody tr:hover {
 #decision .actions {
   flex-wrap: wrap;
 }
+#theme {
+  width: 96px;
+  font-size: 12px;
+  padding: 6px;
+  min-height: 34px;
+}
+.systems,
+.pair {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 18px;
+}
+.systems,
+.systemCard + .systemCard,
+#systemSummary {
+  margin-bottom: 20px;
+}
+.systemCard {
+  min-width: 0;
+  padding: 22px;
+}
+.systemCard h2 {
+  font-size: 16px;
+  letter-spacing: -0.3px;
+}
+.plot,
+.placeholder {
+  display: block;
+  width: 100%;
+  height: 130px;
+}
+.placeholder {
+  padding: 42px 8px;
+  color: var(--muted);
+  background: linear-gradient(100deg, transparent, #7899bb15, transparent);
+  background-size: 200%;
+  animation: sweep 1.8s infinite;
+}
+@keyframes sweep {
+  to {
+    background-position: 200% 0;
+  }
+}
+.rates {
+  color: var(--mint);
+  font-size: 17px;
+  font-weight: 650;
+  margin: 14px 0;
+}
+.rates span + span {
+  color: #739eff;
+}
+.resource {
+  display: grid;
+  grid-template-columns: 45px 1fr 44px;
+  align-items: center;
+  margin: 22px 0;
+  font-size: 12px;
+  gap: 10px;
+}
+.resource progress,
+.certificate progress {
+  width: 100%;
+  height: 8px;
+  display: block;
+  margin: 0;
+  accent-color: var(--mint);
+}
+.resource span {
+  text-align: right;
+}
+.fleet,
+.signals,
+#directoryTools,
+.logItem {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.fleet {
+  margin: 18px 0;
+  color: var(--muted);
+}
+.fleet b {
+  color: var(--mint);
+}
+.fleet a {
+  margin-left: auto;
+}
+.signals,
+.logItem {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 14px;
+  gap: 12px;
+}
+.logItem time {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.logItem small,
+#results small {
+  margin-left: auto;
+}
+#results {
+  max-height: 52vh;
+  overflow: auto;
+}
+#results button {
+  width: 100%;
+  justify-content: start;
+  padding: 12px;
+}
+#directoryTools,
+#pager {
+  padding: 14px 20px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+#directoryTools select {
+  width: auto;
+  min-height: 36px;
+}
+.pick {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+  accent-color: var(--mint);
+  cursor: pointer;
+}
+.person {
+  padding: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+}
+#modal.detailsDrawer {
+  margin: 0 0 0 auto;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 20px 0 0 20px;
+}
+.detailList,
+.certificate {
+  display: grid;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.detailList b {
+  margin-bottom: 10px;
+}
+.certificate,
+#examples {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  padding: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.certificate {
+  background: linear-gradient(120deg, #26c79713, transparent);
+}
+#accessURL {
+  color: var(--mint);
+  overflow-wrap: anywhere;
+}
+#main .systemCard .good {
+  color: var(--mint);
+}
+#main .systemCard .bad {
+  color: var(--red);
+}
+#main header {
+  gap: 10px;
+}
+@media (min-width: 901px) {
+  .compact {
+    --rail: 76px;
+  }
+  .compact #rail .brand span,
+  .compact #rail .grow,
+  .compact #pages small,
+  .compact #rail .adminName {
+    display: none;
+  }
+  .compact #rail > .row,
+  .compact #pages a {
+    justify-content: center;
+    padding-inline: 0;
+    gap: 0;
+  }
+  .compact #pages a {
+    font-size: 0;
+  }
+  .compact #pages a svg {
+    width: 19px;
+    height: 19px;
+  }
+  .compact #rail {
+    padding-inline: 10px;
+    overflow-x: hidden;
+  }
+}
+@media (max-width: 900px) {
+  .desktopToggle {
+    display: none;
+  }
+  .systems {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  #main header {
+    gap: 4px;
+  }
+  #theme {
+    width: 66px;
+    font-size: 11px;
+  }
+  .pair {
+    grid-template-columns: 1fr;
+  }
+  .systemCard {
+    padding: 15px;
+  }
+  #directoryTools,
+  #pager {
+    gap: 8px;
+    padding: 12px;
+  }
+  .logItem {
+    gap: 5px;
+  }
+  .logItem time {
+    width: 100%;
+  }
+  .fleet a {
+    margin-left: 0;
+  }
+  .fleet {
+    gap: 10px;
+  }
+  .crumb {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .crumb b {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+:root.light {
+  color-scheme: light;
+  --bg: #f4f7fa;
+  --card: #fff;
+  --line: #dce4ec;
+  --mint: #007d66;
+  --muted: #52647a;
+  --red: #bd2940;
+}
+.light body,
+.light #main,
+.light #boot,
+.light #login {
+  color: #16263b;
+  background: var(--bg);
+}
+.light
+  :is(
+    .card,
+    #rail,
+    dialog,
+    header,
+    .activity,
+    .backupGrid > div,
+    .entry,
+    .metric,
+    .actions,
+    .fields,
+    .tools,
+    .save,
+    #pages a,
+    .intro,
+    .links a,
+    .panelHead,
+    .recentUser,
+    td,
+    th,
+    .noticeMark,
+    #sync,
+    .directoryStats button
+  ) {
+  background: var(--card);
+  color: #182a40;
+  border-color: var(--line);
+  box-shadow: none;
+}
+.light
+  :is(
+    input,
+    textarea,
+    select,
+    button,
+    .search,
+    .secret,
+    .picker,
+    .chip,
+    .ico,
+    .releaseGrid > div,
+    .shareCard
+  ) {
+  color: #1b344c;
+  background: #eef3f8;
+  border-color: #d4dfe8;
+}
+.light :is(p, label, small, .muted, #reason, .crumb b, .intro p, #pages small, .activity li) {
+  color: var(--muted);
+}
+.light :is(.good, #pages a[aria-current], a, .activity .success b) {
+  color: var(--mint);
+}
+.light button:hover,
+.light #pages a:hover,
+.light #pages a[aria-current] {
+  background: #dcf6ef;
+  color: #006653;
+}
+.light .primary,
+.light .primary:hover {
+  color: white;
+  background: #007660;
+}
+.light .bad {
+  color: var(--red);
+}
+.light .gateway {
+  background: #102637;
+  color: white;
+}
+.light .gateway .protocol,
+.light .gateway h2,
+.light .art h2,
+.light .art p {
+  color: #eefaff;
+}
+.light .card {
+  box-shadow: 0 3px 12px #35476b08;
+}
+.light dialog {
+  box-shadow: 0 16px 75px #15243f36;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

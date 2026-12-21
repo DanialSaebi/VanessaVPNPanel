@@ -49,3 +49,30 @@ archive=$(sh export.sh)
 unzip -Z1 "$archive" >entries
 for entry in data/users.db images.tar docker-compose.yml; do grep -qx "$entry" entries; done
 if grep -Eq '^postgres/|^data/postgres.ready$' entries; then exit 1; fi
+# Exercise the generated edge configuration in the release image.
+docker compose exec -T panel node --input-type=module <<'JS'
+import {execFileSync} from "node:child_process"
+import {writeFileSync} from "node:fs"
+import {caddy,verifyPair} from "/shared/access.mjs"
+import {bulk,directory} from "/panel/application/directory.mjs"
+import {pool} from "/panel/infrastructure/database.mjs"
+import assert from "node:assert/strict"
+const host="demo.example.org"
+execFileSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN="+host,"-addext","subjectAltName=DNS:"+host,"-keyout","/tmp/demo.key","-out","/tmp/demo.crt"],{stdio:"ignore"})
+const {readFileSync}=await import("node:fs")
+const cert=readFileSync("/tmp/demo.crt","utf8"),key=readFileSync("/tmp/demo.key","utf8")
+verifyPair(host,cert,key)
+assert.throws(()=>verifyPair("wrong.example.org",cert,key))
+for(const [SSL_MODE,ACME_PORTS] of [["auto","80,443"],["auto","80"],["auto","443"],["proxy"],["existing"],["custom"],["http"]]){
+ const cfg=caddy({SSL_MODE,ACME_PORTS,DOMAIN:host,SUB_DOMAINS:"old.example.org"}).replaceAll("/data/identity.","/tmp/demo.")
+ writeFileSync("/tmp/Caddyfile",cfg)
+ execFileSync("caddy",["validate","--config","/tmp/Caddyfile"],{stdio:"inherit"})
+}
+await pool.query("update users set vol_limit=10, duration_days=3 where username='sample'")
+await bulk({action:"extend",names:["sample"],value:5},{})
+await bulk({action:"quota",names:["sample"],value:1},{})
+const page=await directory(new URLSearchParams("view=users&q=sample"),new Map(),true,new Map())
+assert.equal(page.users[0].duration_days,8)
+assert.equal(page.users[0].vol_limit,1073741834)
+await pool.end()
+JS

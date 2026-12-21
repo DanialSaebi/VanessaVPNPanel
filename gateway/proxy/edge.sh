@@ -1,23 +1,10 @@
 #!/bin/sh
 set -eu
 config=/tmp/Caddyfile
-cp /etc/caddy/Caddyfile "$config"
-for host in $(printf '%s' "${SUB_DOMAINS:-}" | tr ',' ' '); do
-  case "$host" in *[!a-zA-Z0-9.-]* | "$DOMAIN") continue ;; esac
-  cat >>"$config" <<EOF
-
-https://$host:9443 {
-  tls {
-    issuer acme {
-      disable_tlsalpn_challenge
-    }
-  }
-  @subscription path /host-activity /sub/* /assets/version.js /assets/account.css /assets/account.js /favicon.svg
-  reverse_proxy @subscription panel:8080
-  respond 404
-}
-EOF
-done
+node --input-type=module -e 'import {caddy} from "/shared/access.mjs";process.stdout.write(caddy(process.env))' >"$config"
+if [ "${1:-}" = validate ]; then
+  exec caddy validate --config "$config" --adapter caddyfile
+fi
 fifo=/tmp/caddy-events
 rm -f "$fifo"
 mkfifo "$fifo"

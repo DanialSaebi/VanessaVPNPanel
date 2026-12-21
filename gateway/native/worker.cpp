@@ -29,7 +29,7 @@ static void disconnect(int port, const string &name) {
     }
     close(fd);
 }
-static void enforce(Database &db) {
+static bool enforce(Database &db) {
     std::map<string, long long> usage;
     std::ifstream ports("/data/ports");
     std::vector<int> active;
@@ -51,7 +51,7 @@ static void enforce(Database &db) {
         }
     }
     if (usage.empty())
-        return;
+        return false;
     string names = "{";
     for (const auto &item : usage)
         names += item.first + ",";
@@ -68,19 +68,42 @@ static void enforce(Database &db) {
     for (const auto &item : usage)
         for (auto port : active)
             disconnect(port, item.first);
+    return true;
+}
+static void counters() {
+    std::ifstream input("/proc/net/dev");
+    unsigned long long rx = 0, tx = 0;
+    for (string line; getline(input, line);) {
+        const auto colon = line.find(':');
+        if (colon == string::npos || line.substr(0, colon).find("tun") == string::npos)
+            continue;
+        std::istringstream row(line.substr(colon + 1));
+        unsigned long long received, sent, skip;
+        if (row >> received >> skip >> skip >> skip >> skip >> skip >> skip >> skip >> sent) {
+            rx += received;
+            tx += sent;
+        }
+    }
+    std::ofstream out("/data/gateway-sample.tmp");
+    out << time(nullptr) << ' ' << rx << ' ' << tx;
+    out.close();
+    if (out)
+        rename("/data/gateway-sample.tmp", "/data/gateway-sample");
 }
 void worker() {
     Database db;
     bool failed = false;
     for (;;) {
+        bool active = false;
         try {
-            enforce(db);
+            counters();
+            active = enforce(db);
             failed = false;
         } catch (...) {
             if (!failed)
                 std::cerr << "Quota check failed\n";
             failed = true;
         }
-        std::this_thread::sleep_for(4s);
+        std::this_thread::sleep_for(active ? 4s : 8s);
     }
 }

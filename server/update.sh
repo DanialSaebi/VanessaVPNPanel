@@ -10,11 +10,22 @@ cd "${1:-/opt/VanessaVPNPanel}"
 test "$src" != "$PWD"
 test -s .env && test -s data/settings && test -f docker-compose.yml || exit 1
 test -f data/users.db || test -f data/postgres.ready || exit 1
+test ! -S data/restore.sock || {
+  echo "Restore in progress"
+  exit 1
+}
+stamp=$(mktemp data/deployment.XXXXXXXX)
+mv -fT "$stamp" data/deployment.lock
+trap 'rm -f data/deployment.lock' EXIT
+df -Pk . "$HOME" /tmp | awk 'NR > 1 && $4 < 524288 {exit 1}' || {
+  echo "Keep 512 MiB free for update staging"
+  exit 1
+}
 sh "$src/bootstrap.sh"
 sh "$src/build.sh"
 backup=$(mktemp -d "$HOME/vanessa-backup.XXXXXXXX")
 echo "Backup: $backup"
-files="network.mjs manage.mjs control.mjs compose-hashes docker-compose.yml VERSION install.sh menu.sh bootstrap.sh build.sh start.sh archive.sh export.sh recovery.sh remove.sh setup-updates.sh up.sh update.sh"
+files="access.mjs certificates.mjs network.mjs manage.mjs control.mjs compose-hashes docker-compose.yml VERSION install.sh menu.sh bootstrap.sh build.sh start.sh archive.sh export.sh recovery.sh remove.sh setup-updates.sh up.sh update.sh"
 for file in $files; do
   test -s "$src/$file"
   if [ -f "$file" ]; then cp -p "$file" "$backup/"; fi
@@ -62,6 +73,7 @@ recover() {
   fi
   if [ -n "$probe" ]; then docker rm -f "$probe" >/dev/null 2>&1; fi
   if [ -f "$candidate/docker-compose.yml" ]; then preview down -v >/dev/null 2>&1; fi
+  rm -f data/deployment.lock
   rm -r -- "$candidate"
   exit "$result"
 }
@@ -72,8 +84,8 @@ cp "$src/docker-compose.yml" "$candidate/next.yml"
 node "$src/control.mjs" render "$candidate/next.yml"
 docker compose --env-file .env -f "$candidate/next.yml" config -q
 image=ghcr.io/danialsaebi/vanessavpnpanel/panel:$(cat "$src/VERSION")
-docker run --rm --network none --env-file .env "$image" sh -ec '
-  caddy validate --config /etc/caddy/Caddyfile
+docker run --rm --network none --env-file .env -v "$PWD/tls:/data:ro" "$image" sh -ec '
+  sh /edge.sh validate
   openvpn --version >/dev/null
   test -x /opt/vpn
   xray version >/dev/null'
@@ -123,6 +135,7 @@ for file in $files; do
   install -m 600 "$source" "$file.new"
 done
 progress switch
+test ! -S data/restore.sock || exit 1
 phase=switch
 if [ "$migration" = yes ]; then docker compose stop openvpn panel; fi
 for file in $files; do mv "$file.new" "$file"; done

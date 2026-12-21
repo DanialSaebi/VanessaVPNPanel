@@ -3,6 +3,8 @@ const plans = {
     "Panel update",
     "release dependencies image bundle prepare snapshot preview gateway switch https vpn manager",
   ],
+  certificate: ["Reload certificate", "domains tls"],
+  access: ["Panel access", "domains restart tls"],
   domains: ["Domain change", "domains restart tls"],
   restore: ["Restore backup", "validate pause import apply resume"],
   backup: ["Create backup", "export compress"],
@@ -25,8 +27,8 @@ const stages = {
   vpn: "Start and check OpenVPN",
   manager: "Register the server tools",
   domains: "Validate domain settings",
-  restart: "Restart the panel and HTTPS proxy",
-  tls: "Check the TLS certificate",
+  restart: "Restart the panel and gateway proxy",
+  tls: "Verify panel access and TLS settings",
   ports: "Check and bind inbound ports",
   apply: "Save gateway settings",
   pause: "Disconnect clients and pause VPN access",
@@ -126,7 +128,7 @@ function progressCard(kind, target) {
       finished &&
       job.state === "success" &&
       !note &&
-      !["install-release", "domains", "restore"].includes(kind)
+      !["install-release", "domains", "access", "restore"].includes(kind)
     )
       setTimeout(() => card.remove(), 8000);
   };
@@ -134,7 +136,9 @@ function progressCard(kind, target) {
 async function operationFetch(path, options, kind, target) {
   if (!kind) return fetch(path, options);
   const draw = progressCard(kind, target);
-  let id = crypto.randomUUID().replaceAll("-", ""),
+  let id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join(""),
     job = { state: "running", events: [] },
     timer;
   const read = async () => {
@@ -168,7 +172,7 @@ async function operationFetch(path, options, kind, target) {
   }
   draw(job);
   try {
-    const host = ["install-release", "domains"].includes(kind);
+    const host = ["install-release", "domains", "access", "certificate"].includes(kind);
     if (!host) timer = setTimeout(poll, 400);
     const response = await fetch(path, {
       ...options,

@@ -44,7 +44,11 @@ export function envMap(text) {
   );
 }
 export function domains(text, { DOMAIN, VPN_DOMAIN }) {
-  if (!validHost(DOMAIN) || !validVPN(VPN_DOMAIN)) throw Error("Invalid domain");
+  if (
+    !(validHost(DOMAIN) || (envMap(text).SSL_MODE === "http" && DOMAIN === envMap(text).DOMAIN)) ||
+    !validVPN(VPN_DOMAIN)
+  )
+    throw Error("Invalid domain");
   const old = envMap(text),
     aliases = new Set([...(old.SUB_DOMAINS || "").split(","), old.DOMAIN].filter(validHost));
   aliases.delete(DOMAIN);

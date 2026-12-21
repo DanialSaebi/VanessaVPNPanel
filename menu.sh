@@ -103,9 +103,11 @@ panel_url() {
   case "$domain" in ''|*[!a-zA-Z0-9.-]*) return 0 ;; esac
   case "$port" in ''|*[!0-9]*) port=9443 ;; esac
   case "$path" in *[!a-zA-Z0-9_/-]*) return 0 ;; esac
-  if [ "$port" = 443 ]; then port=''; else port=":$port"; fi
+  scheme=https
+  if grep -qx SSL_MODE=http "$root/.env"; then scheme=http; fi
+  if [ "$port" = 443 ] && [ "$scheme" = https ]; then port=''; else port=":$port"; fi
   path=${path#/}
-  printf '  Panel   %shttps://%s%s/%s%s\n' "$teal" "$domain" "$port" "${path:+${path%/}/}" "$reset"
+  printf '  Panel   %s%s://%s%s/%s%s\n' "$teal" "$scheme" "$domain" "$port" "${path:+${path%/}/}" "$reset"
 }
 
 status() {
@@ -320,6 +322,11 @@ deploy() {
   if [ "$mode" = install ]; then
     node "$tmp/manage.mjs" install "$root" </dev/tty
   else
+    if [ "$(printf '%s\n' 2.2.0 "$version" | sort -V | head -1)" != 2.2.0 ] &&
+      grep -Eq '^(SSL_MODE=(proxy|custom|existing|http)|ACME_PORTS=443)$' .env; then
+      echo "This release needs automatic HTTPS on TCP 80. Switch access modes before downgrading." >&2
+      exit 1
+    fi
     sh "$tmp/update.sh" "$root" </dev/null
   fi
 }
@@ -341,7 +348,7 @@ action() {
         return ;;
       9)
         echo "Releases: https://github.com/DanialSaebi/VanessaVPNPanel/releases"
-        printf '  Version (e.g. 2.1.1, Enter to cancel): '
+        printf '  Version (e.g. 2.2.0, Enter to cancel): '
         read -r selected || exit 0
         [ -n "$selected" ] || return
         mode=install

@@ -1,3 +1,7 @@
+import { stream } from "./infrastructure/stream.mjs";
+import { directory, bulk, templates, saveTemplates, invalidate } from "./application/directory.mjs";
+import { audit, logs, monitor, snapshotMetrics, certificate } from "./infrastructure/monitor.mjs";
+import { access, localHost, verifyPair, setAccess, proxyExample } from "../shared/access.mjs";
 import { activity, track } from "./infrastructure/operations.mjs";
 import fs from "node:fs";
 import { createServer } from "node:http";
@@ -28,6 +32,9 @@ import { subscription, changeUser, blocked, backup, restore, qr } from "./applic
 import { validHost, validVPN } from "../shared/network.mjs";
 process.umask(0o077);
 process.chdir("/data");
+const plain = process.env.SSL_MODE === "http";
+const cookieName = plain ? "vanessa-http" : "__Host-session";
+const cookieFlags = (plain ? "" : "; Secure") + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=";
 const version = read("/VERSION").trim();
 const renderPage = (name) =>
   read("/panel/web/" + name + ".html").replaceAll("__VERSION__", version);
@@ -43,7 +50,12 @@ function credentials() {
   return stored.includes(":") ? stored : "admin:" + read("salt") + ":" + stored;
 }
 async function run() {
-  check(validHost(domain) || domain === "localhost" || domain === "edge");
+  check(
+    (plain && localHost(domain)) ||
+      validHost(domain) ||
+      domain === "localhost" ||
+      domain === "edge",
+  );
   check(validVPN(vpnDomain || domain) || !vpnDomain);
   await initialize();
   if (!exists("admin")) {
@@ -73,6 +85,9 @@ async function run() {
     await pool.end();
     return;
   }
+  if (fs.lstatSync("restore.sock", { throwIfNoEntry: false })?.isSocket())
+    fs.unlinkSync("restore.sock");
+  monitor();
   const server = createServer((req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Referrer-Policy", "no-referrer");
@@ -148,20 +163,35 @@ async function subscriber(res, [, token, op, port]) {
     publicPorts: filter(publicPorts(c)),
   });
 }
-async function state(res) {
+async function state(params) {
   const cfg = settings(),
-    { online, healthy } = live(cfg);
-  const users = await query(
-    "select username,vol_limit,vol_used,expire_ts,duration_days,activated_ts,last_connect,last_ip,ports,vpn_secret is not null as can_share from users order by username",
-  );
-  for (const r of users) {
-    const n = online.get(r.username) || 0;
-    r.active = online.has(r.username);
-    r.blocked = blocked(r, n);
-    r.vol_used += n;
+    { online, healthy, sessions } = live(cfg);
+  const view = params.get("view") || "overview";
+  const summary = await directory(params, online, healthy, sessions);
+  const details = {};
+  if (["overview", "ssl", "monitoring"].includes(view)) {
+    if (view !== "ssl") Object.assign(details, snapshotMetrics());
+    details.certificate = await certificate();
+    if (view === "ssl")
+      details.proxyExample = proxyExample(domain, Number(process.env.PROXY_PORT || 8080));
   }
-  const { outbounds, rules, groups, ...rest } = cfg;
-  send(res, {
+  if (["overview", "activity"].includes(view))
+    details.logs = logs().slice(0, view === "overview" ? 5 : 200);
+  if (["overview", "users", "templates"].includes(view)) details.templates = templates();
+  if (view === "backups" || view === "overview") details.free = freeSpace();
+  const { inbounds, filename, dns, dnsRoute } = cfg;
+  const rest = {
+    inbounds,
+    filename,
+    dns,
+    dnsRoute,
+    target: cfg.target || "No outbound configured",
+  };
+  return {
+    ...summary,
+    ...details,
+    access: access(process.env),
+    aliases: (process.env.SUB_DOMAINS || "").split(",").filter(Boolean),
     ...rest,
     publicPorts: publicPorts(cfg),
     revision: String(fs.statSync("settings", { bigint: true }).mtimeNs),
@@ -172,10 +202,17 @@ async function state(res) {
     path: prefix() + "/",
     now: now(),
     domain,
-    users,
     up: healthy,
     initial: exists("initial"),
-  });
+  };
+}
+function deploying() {
+  const file = fs.statSync("deployment.lock", { throwIfNoEntry: false });
+  return !!file && Date.now() - file.mtimeMs < 3600000;
+}
+function freeSpace() {
+  const stat = fs.statfsSync(".");
+  return stat.bavail * stat.bsize;
 }
 async function handle(req, res) {
   let path = req.url.split("?")[0];
@@ -193,16 +230,19 @@ async function handle(req, res) {
     if (["/favicon.svg", "/favicon.ico"].includes(path))
       return send(res, read("/panel/web/favicon.svg"), 200, "image/svg+xml");
     if (
-      /^\/assets\/((index|account)\.(css|js)|(management|network|updates|operations|outbounds|version)\.js)$/.test(
+      /^\/assets\/((index|account)\.(css|js)|(management|network|updates|operations|outbounds|version|workspace|ssl|console)\.js)$/.test(
         path,
       )
-    )
+    ) {
+      if (new URLSearchParams(req.url.split("?")[1]).get("v") === version)
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
       return send(
         res,
         read("/panel/web/" + path.slice(8)),
         200,
         path.endsWith("css") ? "text/css" : "application/javascript",
       );
+    }
     const matched = path.match(
       /^\/sub\/([a-zA-Z0-9_-]{43})(?:\/(status|qr|password|profile\/(\d{4})))?$/,
     );
@@ -218,12 +258,15 @@ async function handle(req, res) {
   path = path.slice(base.length);
   if (
     get &&
-    /^\/(overview|users|backups|domain-groups|inbounds|outbounds|routing|dns|settings|panel-path|security|updates)?$/.test(
+    /^\/(overview|users|backups|domain-groups|inbounds|outbounds|routing|dns|settings|panel-path|security|templates|monitoring|activity|ssl|updates)?$/.test(
       path,
     )
   )
     return send(res, renderPage("index"), 200, "text/html; charset=utf-8");
-  const token = req.headers.cookie?.match(/(?:^|;\s*)__Host-session=([A-Za-z0-9_-]+)/)?.[1];
+  const token = req.headers.cookie
+    ?.split(/;\s*/)
+    .find((x) => x.startsWith(cookieName + "="))
+    ?.slice(cookieName.length + 1);
   const authorized = () => check(sessions.get(token) > now(), 401);
   const receipt = req.headers["x-operation"];
   if (get && path === "/operation") {
@@ -236,8 +279,15 @@ async function handle(req, res) {
   if (path !== "/login") authorized();
   if (get) {
     if (path === "/connection") return send(res, settings());
+    const params = new URLSearchParams(req.url.split("?")[1]);
+    if (path === "/events")
+      return stream(
+        res,
+        () => state(params),
+        () => sessions.get(token) > now(),
+      );
     check(path === "/state", 404);
-    return state(res);
+    return send(res, await state(params));
   }
   check(
     req.method === "POST" &&
@@ -276,22 +326,18 @@ async function handle(req, res) {
       for (const [key, end] of sessions) if (end <= now()) sessions.delete(key);
       const id = random();
       sessions.set(id, now() + 28800);
-      res.setHeader(
-        "Set-Cookie",
-        "__Host-session=" + id + "; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800",
-      );
+      res.setHeader("Set-Cookie", cookieName + "=" + id + cookieFlags + "28800");
       return send(res);
     }
     authorized();
     if (path === "/logout") {
       sessions.delete(token);
-      res.setHeader(
-        "Set-Cookie",
-        "__Host-session=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0",
-      );
+      res.setHeader("Set-Cookie", cookieName + "=" + cookieFlags + "0");
       return send(res);
     }
     const c = settings();
+    if (!["/profile", "/check-releases"].includes(path))
+      check(!deploying() && updateJob().state !== "running", 423);
     if (exists("setup")) {
       check(["/setup", "/setup-link"].includes(path), 409);
       let field = "link";
@@ -328,9 +374,31 @@ async function handle(req, res) {
       }
     }
     switch (path) {
+      case "/bulk":
+        await bulk(d, c);
+        return send(res);
+      case "/templates":
+        saveTemplates(d.items, c);
+        return send(res);
+      case "/ssl": {
+        check(d.action === "reload" || d.action === "apply");
+        if (d.action === "apply") {
+          setAccess("", { ...d, challenges: "80" });
+          if (d.mode === "custom") {
+            check(!plain || ["127.0.0.1", "localhost"].includes(domain));
+            verifyPair(d.host, d.cert, d.key);
+          }
+          check(d.mode !== "http" || d.confirmHTTP === true);
+        }
+        const id = await request("ssl:" + JSON.stringify(d));
+        if (d.action === "reload") await certificate(true);
+        return send(res, { id }, 202);
+      }
       case "/backup":
+        check(freeSpace() > 32 * 1024 * 1024, 507);
         return send(res, await backup(c, box, step));
       case "/restore":
+        check(freeSpace() > Math.max(67108864, size * 6), 507);
         return send(res, await restore(d, c, box, step));
       case "/subscription":
         return send(res, await subscription(d, box));
@@ -345,7 +413,7 @@ async function handle(req, res) {
         return send(res, { id }, 202);
       }
       case "/domains":
-        check(validHost(d.panel) && validVPN(d.vpn));
+        check((validHost(d.panel) || (plain && d.panel === domain)) && validVPN(d.vpn));
         const domainJob = await request(
           "domains:" + JSON.stringify({ DOMAIN: d.panel, VPN_DOMAIN: d.vpn }),
         );
@@ -357,7 +425,23 @@ async function handle(req, res) {
         check(false, 404);
     }
   };
-  const result = queue.then(execute);
+  const result = queue.then(async () => {
+    const label = path === "/change" ? d.op : path === "/bulk" ? d.action : path.slice(1);
+    const known =
+      /^(add|edit|delete|kick|quota|extend|suspend|reset|config|path|filename|admin|login|logout|domains|ssl|install-release|backup|restore|templates|subscription|setup)$/;
+    const user = credentials().split(":")[0];
+    let ok = false;
+    try {
+      await execute();
+      ok = true;
+    } finally {
+      if (typeof label === "string" && known.test(label)) {
+        invalidate();
+        if (label !== "subscription" || (d.action && d.action !== "read"))
+          audit(label, ok ? "success" : "failed", user);
+      }
+    }
+  });
   queue = result.catch(() => {});
   await result;
 }
@@ -398,6 +482,10 @@ async function change(d, c, step) {
         groups = c.groups,
         publicPorts: mapping = publicPorts(c),
       } = d;
+      check(
+        templates().every((t) => t.ports.every((k) => Object.hasOwn(inbounds, k))),
+        409,
+      );
       const remap = !isDeepStrictEqual(mapping, publicPorts(c));
       await configure(
         { outbounds, rules, inbounds, dns, dnsRoute, filename, groups, publicPorts: mapping },

@@ -1,11 +1,21 @@
+import {
+  access,
+  setAccess,
+  edgePorts,
+  localHost,
+  modes,
+  proxyExample,
+  validPort,
+  verifyPair,
+} from "./access.mjs";
+import { available, existing, identity, chooseChallenges } from "./certificates.mjs";
+import { envMap, validHost, validVPN } from "./network.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { scryptSync, randomBytes, createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import net from "node:net";
-import { validHost, validVPN } from "./network.mjs";
 const src = path.dirname(fileURLToPath(import.meta.url)),
   registry = "/etc/vanessa-panel.path",
   standard = "/opt/VanessaVPNPanel";
@@ -38,22 +48,73 @@ async function install(target) {
       : !fs.existsSync(target),
     "Existing installation. Use Update.",
   );
-  const domain = ask("Panel domain", "", validHost).toLowerCase();
+  const [http, tls] = await Promise.all([available(80), available(443)]);
+  console.log(
+    "SSL & access · TCP 80 " + (http ? "free" : "busy") + " · TCP 443 " + (tls ? "free" : "busy"),
+  );
+  console.log(
+    "1 Automatic HTTPS   2 External reverse proxy   3 Certbot   4 Custom PEM   5 HTTP only",
+  );
+  const mode =
+    modes[Number(ask("Access mode", http || tls ? "1" : "2", (v) => /^[1-5]$/.test(v))) - 1];
+  const domain = ask(
+    mode === "http" ? "Panel hostname or IPv4" : "Panel domain",
+    mode === "http" ? "127.0.0.1" : "",
+    mode === "http" ? localHost : validHost,
+  ).toLowerCase();
   const vpn = ask(
     "OpenVPN host or IP (separate DNS-only hostname recommended)",
-    domain,
+    validVPN(domain) && domain !== "127.0.0.1" ? domain : "",
     validVPN,
   ).toLowerCase();
-  const port = (v) => /^\d+$/.test(v) && +v > 0 && +v <= 65535 && +v !== 80;
-  const panel = Number(ask("HTTPS panel port", "9443", port)),
-    base = Number(ask("OpenVPN TCP port", "8443", (v) => port(v) && +v !== panel));
-  for (const number of [80, panel, base])
-    await new Promise((ok, fail) => {
-      const srv = net
-        .createServer()
-        .on("error", () => fail(Error("TCP " + number + " unavailable")));
-      srv.listen(number, "0.0.0.0", () => srv.close(ok));
-    });
+  const port = (v) => /^\d+$/.test(v) && validPort(+v) && +v !== 80;
+  const panel = Number(
+    ask("Public panel port", mode === "proxy" ? "443" : mode === "http" ? "8080" : "9443", port),
+  );
+  const backend =
+    mode === "proxy"
+      ? Number(ask("Loopback HTTP port", "8080", (v) => port(v) && +v !== panel))
+      : 8080;
+  const base = Number(
+    ask(
+      "OpenVPN TCP port",
+      "8443",
+      (v) => port(v) && +v !== panel && (mode !== "proxy" || +v !== backend),
+    ),
+  );
+  for (const p of [mode === "proxy" ? backend : panel, base])
+    check(await available(p), "TCP " + p + " unavailable");
+  const challenges = mode === "auto" ? await chooseChallenges(null, [base], panel) : "80";
+  if (mode === "auto")
+    console.log("Forward public TCP " + challenges + " to this server for ACME.");
+  if (mode === "proxy") console.log(proxyExample(domain, backend));
+  let publicHTTP = false,
+    pair;
+  if (mode === "http") {
+    console.log(
+      "WARNING: HTTP exposes credentials and subscriptions. Use loopback with an SSH tunnel or a trusted private network.",
+    );
+    publicHTTP =
+      ask("Type EXPOSE to listen on all interfaces, or Enter for loopback only") === "EXPOSE";
+    check(
+      publicHTTP || ["127.0.0.1", "localhost"].includes(domain),
+      "Use 127.0.0.1 for loopback access.",
+    );
+  }
+  if (mode === "existing") pair = existing(domain);
+  if (mode === "custom")
+    pair = { cert: read(ask("Full chain PEM file")), key: read(ask("Private key PEM file")) };
+  if (pair) verifyPair(domain, pair.cert, pair.key);
+  const config = setAccess(
+    "VPN_DOMAIN=" +
+      vpn +
+      "\nVPN_BASE=" +
+      base +
+      "\nPG_BUFFERS=" +
+      (Number(read("/proc/meminfo").match(/MemTotal:\s+(\d+)/)[1]) < 1500000 ? "32MB" : "64MB"),
+    { host: domain, mode, port: panel, backend, challenges, publicHTTP },
+  );
+  const a = access(envMap(config));
   const prefix = ask(
     "Panel path",
     "/",
@@ -64,20 +125,15 @@ async function install(target) {
   process.chdir(target);
   for (const name of ["data", "tls"]) fs.mkdirSync(name, { recursive: true, mode: 0o700 });
   run("sh", "build.sh");
-  fs.writeFileSync(
-    ".env",
-    `DOMAIN=${domain}\nVPN_DOMAIN=${vpn}\nPANEL_PORT=${panel}\nVPN_BASE=${base}\n`,
-    { flag: "wx" },
-  );
+  if (pair) identity(domain, pair);
+  fs.writeFileSync(".env", config, { flag: "wx" });
+  fs.writeFileSync("docker-compose.yml", edgePorts(read("docker-compose.yml"), a));
   fs.writeFileSync("data/panel_path", prefix ? "/" + prefix : "");
   start();
   for (let i = 0; i < 60; i++) {
     if (fs.existsSync("data/initial") && fs.existsSync("data/current.json")) {
       console.log(
-        "https://" +
-          domain +
-          ":" +
-          panel +
+        a.origin +
           "/" +
           (prefix ? prefix + "/" : "") +
           "\nUsername: admin\nTemporary password: " +
@@ -167,7 +223,7 @@ function connect() {
           (l) =>
             !l ||
             l.startsWith("#") ||
-            /^(DOMAIN|VPN_DOMAIN|SUB_DOMAINS|PANEL_PORT|VPN_BASE|VPN_RANGE)=[a-zA-Z0-9.,:-]*$/.test(
+            /^(DOMAIN|VPN_DOMAIN|SUB_DOMAINS|PANEL_PORT|VPN_BASE|VPN_RANGE|SSL_MODE|HTTP_PUBLIC|PG_BUFFERS|PROXY_PORT|ACME_PORTS)=[a-zA-Z0-9.,:-]*$/.test(
               l,
             ),
         ),

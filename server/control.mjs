@@ -1,3 +1,5 @@
+import { access, edgePorts, setAccess, bindings, verifyPair } from "./access.mjs";
+import { identity, existing, chooseChallenges, syncCertificate, reload } from "./certificates.mjs";
 import fs from "node:fs";
 import net from "node:net";
 import { randomBytes } from "node:crypto";
@@ -81,6 +83,8 @@ async function network(raw, socket, job) {
     settings = env(),
     panel = Number(settings.PANEL_PORT || 9443);
   const next = domain ? domains(old, payload) : render(old, payload, panel);
+  if (domain && settings.DOMAIN !== payload.DOMAIN && access(settings).mode !== "auto")
+    throw Error("Use SSL Manager");
   const services = domain ? ["panel", "edge"] : ["openvpn"];
   if (domain) {
     job.step("domains");
@@ -99,7 +103,7 @@ async function network(raw, socket, job) {
   try {
     job?.step("restart");
     docker(...services);
-    if (domain && payload.DOMAIN !== settings.DOMAIN) {
+    if (domain && payload.DOMAIN !== settings.DOMAIN && access(settings).mode === "auto") {
       job.step("tls");
       const host = payload.DOMAIN;
       run(
@@ -143,17 +147,18 @@ async function handle() {
     socket
       .on("data", (b) => {
         s += b;
-        if (s.length >= 1024) socket.destroy();
+        if (s.length >= 196608) socket.destroy();
       })
       .on("end", () => resolve(s))
       .on("close", () => reject(Error()));
   });
   socket.setTimeout(0);
   if (raw.startsWith("ports:")) return network(raw, socket);
-  if (raw.startsWith("domains:")) {
+  if (raw.startsWith("domains:") || raw.startsWith("ssl:")) {
     const job = hostJob(folder + "domains");
     try {
-      await network(raw, socket, job);
+      if (raw.startsWith("ssl:")) await ssl(JSON.parse(raw.slice(4)), socket, job);
+      else await network(raw, socket, job);
       job.end("success");
     } catch (e) {
       job.end("failed");
@@ -192,15 +197,107 @@ if (process.argv[2] === "render") {
   save(
     process.argv[3],
     render(
-      read(process.argv[3]),
+      edgePorts(read(process.argv[3]), access(env())),
       ports(c, Number(env().VPN_BASE || 8443)),
       Number(env().PANEL_PORT || 9443),
     ),
   );
 } else {
   process.chdir(fs.existsSync(registry) ? read(registry).trim() : "/opt/VanessaVPNPanel");
-  handle().catch(() => {
-    console.error("Management operation failed");
-    process.exit(1);
-  });
+  if (process.argv[2] === "sync") {
+    const fd = fs.openSync(".", "r");
+    lock(fd);
+    syncCertificate();
+    fs.closeSync(fd);
+  } else
+    handle().catch(() => {
+      console.error("Management operation failed");
+      process.exit(1);
+    });
+}
+
+async function ssl(d, socket, job) {
+  const fd = fs.openSync(".", "r");
+  lock(fd);
+  const before = env(),
+    a = access(before);
+  const files = [".env", compose, "tls/identity.crt", "tls/identity.key"];
+  const old = files.map((f) => (fs.existsSync(f) ? read(f) : null));
+  let changed = false;
+  try {
+    job.step("domains");
+    if (d.action === "reload") {
+      job.step("tls");
+      syncCertificate(true);
+      socket.end("accepted:" + job.id);
+      return;
+    }
+    const vpn = Object.values(
+      ports(JSON.parse(read("data/settings")), Number(before.VPN_BASE || 8443)),
+    );
+    const challenges = d.mode === "auto" ? await chooseChallenges(a, vpn, d.port) : "80";
+    const next = setAccess(old[0], { ...d, challenges }),
+      b = access(envMap(next));
+    if (b.mode === "http" && !b.publicHTTP && !["localhost", "127.0.0.1"].includes(b.host))
+      throw Error();
+    if (b.mode === "proxy" && b.port === b.backend) throw Error();
+    if (vpn.includes(b.port) || bindings(b).some((x) => vpn.includes(+x.split(":").at(-2))))
+      throw Error();
+    const yaml = edgePorts(old[1], b);
+    const pair = b.mode === "existing" ? existing(b.host) : b.mode === "custom" ? d : null;
+    if (pair) verifyPair(b.host, pair.cert, pair.key);
+    changed = true;
+    if (pair) identity(b.host, pair);
+    socket.end("accepted:" + job.id);
+    await delay(1200);
+    job.step("restart");
+    save(".env", next);
+    save(compose, yaml);
+    docker("panel", "edge");
+    if (pair) syncCertificate(true);
+    job.step("tls");
+    const local = b.mode === "proxy" ? b.backend : b.port;
+    const plain = ["http", "proxy"].includes(b.mode);
+    const args = [
+      "-fsS",
+      "--retry",
+      "14",
+      "--retry-all-errors",
+      "--retry-delay",
+      "3",
+      "--max-time",
+      "4",
+      "--noproxy",
+      "*",
+      "--resolve",
+      b.host + ":" + local + ":127.0.0.1",
+    ];
+    if (b.mode === "custom") args.push("--cacert", "tls/identity.crt");
+    run(
+      "curl",
+      [...args, (plain ? "http" : "https") + "://" + b.host + ":" + local + "/favicon.svg"],
+      125000,
+    );
+    if (!pair) for (const f of files.slice(2)) fs.rmSync(f, { force: true });
+    if (b.mode === "proxy")
+      run("curl", [
+        "-fsS",
+        "--max-time",
+        "10",
+        "--resolve",
+        b.host + ":" + b.port + ":127.0.0.1",
+        b.origin + "/favicon.svg",
+      ]);
+  } catch (error) {
+    if (changed) {
+      job.step("rollback");
+      files.forEach((f, i) => (old[i] === null ? fs.rmSync(f, { force: true }) : save(f, old[i])));
+      docker("panel", "edge");
+      reload();
+      job.step("reverted");
+    }
+    throw error;
+  } finally {
+    fs.closeSync(fd);
+  }
 }

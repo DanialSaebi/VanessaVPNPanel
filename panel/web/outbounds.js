@@ -1,7 +1,7 @@
 async function copyValue(value) {
   if (!value) return msg("Nothing to copy.");
   try {
-    await navigator.clipboard.writeText(value);
+    await clipboardText(value);
     msg("Copied.");
   } catch {
     msg("Allow clipboard access and try again.");

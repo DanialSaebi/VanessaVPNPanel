@@ -238,7 +238,7 @@ async function logout(btn) {
   }
 }
 function bytes(n) {
-  const i = n ? Math.min(4, Math.floor(Math.log(n) / Math.log(1024))) : 0;
+  const i = n >= 1 ? Math.min(4, Math.floor(Math.log(n) / Math.log(1024))) : 0;
   return +(n / 1024 ** i).toFixed(2) + " " + ["B", "KiB", "MiB", "GiB", "TiB"][i];
 }
 const tehran = "Asia/Tehran";
@@ -403,15 +403,27 @@ $("onboard").onsubmit = async (e) => {
 };
 let pollTimer;
 let waitingForUpdate = false;
-async function refresh() {
+async function refresh(delta) {
   if (busy || document.hidden) return;
   clearTimeout(pollTimer);
   busy = true;
   try {
-    const res = await fetch("state", {
-      cache: "no-store",
-      signal: AbortSignal.timeout(10000),
-    });
+    const key = viewQuery();
+    const res = delta
+      ? {
+          ok: true,
+          status: 200,
+          headers: new Headers(),
+          json: async () => ({ ...state, ...delta }),
+        }
+      : await fetch("state?" + key, {
+          cache: "no-store",
+          signal: AbortSignal.timeout(10000),
+        });
+    if (key !== viewQuery()) {
+      setTimeout(refresh, 0);
+      return;
+    }
     if (refreshVersion(res)) return;
     if (res.ok || res.status === 401)
       waitingForUpdate = res.headers.get("X-Vanessa-Version") === "updating";
@@ -436,6 +448,8 @@ async function refresh() {
       $("login").hidden = false;
       $("main").hidden = true;
       $("boot").hidden = true;
+      stopEvents();
+      picks.clear();
       state = null;
       return;
     }
@@ -466,7 +480,14 @@ async function refresh() {
     $("login").hidden = true;
     $("main").hidden = false;
     $("domain").textContent = state.vpnDomain;
-    $("warn").textContent = state.initial ? "Change your temporary password in Security." : "";
+    $("warn").textContent = [
+      state.initial ? "Change your temporary password in Security." : "",
+      state.access.mode === "http"
+        ? "HTTP only · Admin and subscription traffic is unencrypted."
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
     const paused = state.target === "No outbound configured";
     $("status").className = "chip " + (state.up && !paused ? "good" : "bad");
     $("status").textContent = paused
@@ -480,13 +501,15 @@ async function refresh() {
     $("sync").title = "Updated " + updated + " · Every 5s · Click to refresh";
     $("sync").setAttribute("aria-label", $("sync").title);
     $("updated").textContent = "Updated " + updated;
-    $("active").textContent = state.up ? state.users.filter((r) => r.active).length : "—";
-    $("total").textContent = state.users.length;
-    $("usage").textContent = bytes(state.users.reduce((a, r) => a + r.vol_used, 0));
+    $("active").textContent = state.up ? state.counts?.Online || 0 : "—";
+    $("total").textContent = state.total || 0;
+    $("usage").textContent = bytes(state.usage || 0);
     $("target").textContent = state.target;
-    dashboard();
     if (!current) openPage();
-    render();
+    if (current === "overview") dashboard();
+    if (current === "users") render();
+    paintSystem();
+    if (!delta) connectEvents(key);
   } catch {
     $("status").className = "chip bad";
     $("status").textContent = "Connection lost";
@@ -502,7 +525,7 @@ async function refresh() {
     }
   } finally {
     busy = false;
-    if ($("login").hidden || waitingForUpdate) pollTimer = setTimeout(refresh, 5000);
+    if (!events && ($("login").hidden || waitingForUpdate)) pollTimer = setTimeout(refresh, 5000);
   }
 }
 function statusOf(r) {
@@ -516,7 +539,7 @@ for (const button of filters)
   button.onclick = () => {
     $("filter").value = button.dataset.filter;
     $("search").value = "";
-    render();
+    filterUsers();
   };
 let previousRows = "";
 function render() {
@@ -527,24 +550,21 @@ function render() {
       filter === "Online" && !state.up
         ? "—"
         : filter
-          ? state.users.filter((r) => statusOf(r) === filter).length
-          : state.users.length;
+          ? state.counts?.[filter] || 0
+          : state.total || 0;
   }
-  const users = state.users.filter(
-    (r) =>
-      r.username.toLowerCase().includes($("search").value.trim().toLowerCase()) &&
-      (!$("filter").value || $("filter").value === statusOf(r)),
-  );
+  const users = state.users;
+  renderPager();
   $("empty").hidden = !!users.length;
   $("table").hidden = !users.length;
-  $("emptyTitle").textContent = state.users.length ? "No matching users" : "No users yet";
-  $("emptyText").textContent = state.users.length
+  $("emptyTitle").textContent = state.total ? "No matching users" : "No users yet";
+  $("emptyText").textContent = state.total
     ? "Try a different search or status."
     : "Add a user to grant access to this gateway.";
   const html = users
     .map(
       (r) => `
- <tr><td><div class="row">${avatar(r.username)}<b>${esc(r.username)}</b></div></td>
+ <tr><td><div class="row"><input class="pick" type="checkbox" aria-label="Select ${esc(r.username)}" value="${esc(r.username)}" ${picks.has(r.username) ? "checked" : ""}>${avatar(r.username)}<button class="flat person" data-user="${esc(r.username)}" data-op="details">${esc(r.username)}</button></div></td>
  <td><span class="chip ${r.blocked ? "bad" : r.active ? "good" : ""}">${statusOf(r)}</span></td>
  <td data-label="Data usage">${bytes(r.vol_used)} <span class="muted">/ ${r.vol_limit ? bytes(r.vol_limit) : "∞"}</span>${r.vol_limit ? '<progress aria-label="Quota used" value="' + r.vol_used + '" max="' + r.vol_limit + '"></progress>' : ""}</td>
  <td data-label="Expiry">${expiryLabel(r)}</td><td data-label="Last connection">${date(r.last_connect)}<small>${esc(r.last_ip || "")}</small></td>
@@ -568,16 +588,20 @@ const pages = {
   overview: ["Workspace", "Overview", "dashboard"],
   users: ["Workspace", "Users", "users"],
 
+  templates: ["Workspace", "Templates", "archive"],
   inbounds: ["Network", "Inbounds", "incoming"],
   outbounds: ["Network", "Outbounds", "outgoing"],
   groups: ["Network", "Domain groups", "globe"],
   rules: ["Network", "Routing table", "route"],
   dns: ["Network", "DNS", "globe"],
+  monitoring: ["System", "Monitoring", "activity"],
+  activity: ["System", "Activity logs", "server"],
+  backups: ["System", "Backups", "archive"],
+  updates: ["System", "Updates", "download"],
   profile: ["Administration", "Settings", "settings"],
   path: ["Administration", "Panel path", "panel"],
   admin: ["Administration", "Security", "lock"],
-  backups: ["Administration", "Backups", "archive"],
-  updates: ["Administration", "Updates", "download"],
+  ssl: ["Administration", "SSL Manager", "shield"],
 };
 let group,
   current,
@@ -605,6 +629,7 @@ document.addEventListener("keydown", (e) => {
 });
 matchMedia("(min-width: 901px)").onchange = () => drawer(false);
 function closeDialog() {
+  $("modal").classList.remove("detailsDrawer");
   $("modal").close();
   $("form").replaceChildren();
 }
@@ -626,7 +651,7 @@ function markDirty() {
   if (save) save.disabled = false;
 }
 $("editor").oninput = () => {
-  if (!["backups", "updates"].includes(current)) markDirty();
+  if (!["backups", "updates", "activity", "monitoring"].includes(current)) markDirty();
 };
 window.addEventListener("beforeunload", (e) => {
   if (dirty) {
@@ -652,7 +677,21 @@ async function openPage() {
   dirty = false;
   closeDialog();
   drawer(false);
+  const changed = current && current !== next;
   current = next;
+  if (changed) {
+    while (busy) await new Promise((resolve) => setTimeout(resolve, 30));
+    if (next !== current) return;
+    stopEvents();
+    picks.clear();
+    directoryPage = 1;
+    if (next === "users") {
+      $("search").value = "";
+      $("filter").value = onlineOnly ? "Online" : "";
+    }
+    await refresh();
+    if (!state || current !== next) return;
+  }
   const [category, title] = pages[next];
   document.title = title + " · VanessaVPN";
   $("crumb").textContent = $("pageName").textContent = title;
@@ -670,7 +709,10 @@ async function openPage() {
   editor.dataset.section = next;
   $("shortcuts").hidden = !editor.hidden && next !== "profile";
   $("shortcuts").querySelector(".primary").hidden = next === "profile";
-  if (next === "backups") backups();
+  if (next === "ssl") sslManager();
+  else if (next === "templates") templatePage();
+  else if (["activity", "monitoring"].includes(next)) paintSystem();
+  else if (next === "backups") backups();
   else if (next === "admin") admin();
   else if (next === "updates") updates();
   else if (next === "path") pathSettings();
@@ -695,6 +737,8 @@ $("main").addEventListener("click", (e) => {
   const a = e.target.closest("a[href]");
   if (
     !a ||
+    a.origin !== location.origin ||
+    (a.href.includes("://") && a.getAttribute("href").startsWith("http")) ||
     e.defaultPrevented ||
     e.metaKey ||
     e.ctrlKey ||
@@ -714,24 +758,21 @@ function avatar(name) {
 }
 function dashboard() {
   const users = state.users;
-  const connected = users.filter((u) => u.active).length;
-  const percent = Math.round((100 * connected) / (users.length || 1));
+  const connected = state.counts?.Online || 0;
+  const percent = Math.round((100 * connected) / (state.total || 1));
   $("portion").setAttribute("stroke-dasharray", (state.up ? percent : 0) + " 100");
   $("percent").textContent = state.up ? percent + "%" : "—";
   $("faces").innerHTML =
     users
       .slice(0, 3)
       .map((u) => avatar(u.username))
-      .join("") + (users.length > 3 ? `<span class="avatar">+${users.length - 3}</span>` : "");
-  const top = users
-    .filter((u) => u.vol_used)
-    .sort((a, b) => b.vol_used - a.vol_used)
-    .slice(0, 10);
+      .join("") + (state.total > 3 ? `<span class="avatar">+${state.total - 3}</span>` : "");
+  const top = (state.top || []).map((vol_used) => ({ vol_used }));
   $("bars").innerHTML = top
     .reverse()
     .map(
       (u) =>
-        `<span title="${esc(u.username)} · ${bytes(u.vol_used)}" style="height:${Math.max(6, (100 * u.vol_used) / top.at(-1).vol_used)}%"></span>`,
+        `<span title="${bytes(u.vol_used)}" style="height:${Math.max(6, (100 * u.vol_used) / top.at(-1).vol_used)}%"></span>`,
     )
     .join("");
   $("listeners").textContent = Object.values(state.inbounds).join(", ");
@@ -788,6 +829,7 @@ function userAction(name, op) {
   }
   if (op === "copyLink" || op === "subscription") return shareUser(r, op === "copyLink");
   if (op === "profile") return downloadProfile(r);
+  if (op === "details") return detailsDrawer(r);
   if (op === "edit") return edit(r);
   const labels = {
     reset: "Reset usage",
@@ -862,7 +904,7 @@ function downloadProfile(user) {
     msg("Assign an inbound first.");
     return closeDialog();
   }
-  if (!state.users.length) return msg("Add a user before downloading a profile.");
+  if (state.total === 0) return msg("Add a user before downloading a profile.");
   openDialog(
     "Download profile",
     `
@@ -935,6 +977,7 @@ function edit(r) {
  <label>Tehran time<input id="jt" required type="time" step="1" value="${r?.expire_ts ? t.hour + ":" + t.minute + ":" + t.second : "23:59:59"}"></label></fieldset>`,
     r ? "Save changes" : "Create user",
   );
+  if (!r) templatePicker();
   $("copyName").onclick = () => copyValue($("form").elements.namedItem("name").value);
   $("copyPass").onclick = () => copyValue($("form").elements.password.value);
   $("mode").value = !r || r.duration_days ? "days" : r.expire_ts ? "fixed" : "none";
@@ -981,5 +1024,6 @@ function admin() {
 refresh();
 
 document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopEvents();
   if (!document.hidden && ($("login").hidden || waitingForUpdate)) refresh();
 });

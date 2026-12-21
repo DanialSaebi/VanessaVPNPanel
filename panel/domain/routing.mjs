@@ -232,6 +232,7 @@ export function iran(kind, dir = "/defaults") {
       })
     : ["domain:ir", ...lines.filter((v) => !v.endsWith(".ir")).map(site)];
 }
+const bundled = {};
 export function compile(c, dir = "/defaults") {
   const ports = Object.keys(c.inbounds);
   check(
@@ -250,7 +251,7 @@ export function compile(c, dir = "/defaults") {
   const tags = new Set(),
     groups = new Map(),
     rules = [],
-    cache = {};
+    cache = dir === "/defaults" ? bundled : {};
   const outbounds = c.outbounds.map(({ tag, link }) => {
     check(typeof tag === "string" && /^[\p{L}\p{N}_-]{1,32}$/u.test(tag) && !tags.has(tag));
     tags.add(tag);
