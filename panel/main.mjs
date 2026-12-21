@@ -408,8 +408,9 @@ async function handle(req, res) {
         return send(res, info(true));
       case "/install-release": {
         const r = info();
-        check(r.versions.includes(d.version) && r.current !== d.version);
-        const id = await request(d.version);
+        check(r.enabled, 503);
+        check(r.versions.includes(d.version) && r.current !== d.version, 409);
+        const id = await request(d.version).catch(() => check(false, 502));
         return send(res, { id }, 202);
       }
       case "/domains":

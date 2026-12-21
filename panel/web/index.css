@@ -1994,6 +1994,11 @@ tbody tr:hover {
 .activity h2 {
   font-size: 16px;
 }
+#releaseJob,
+.activity p {
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
 .activity p {
   margin: 5px 0 0;
   color: var(--mint);

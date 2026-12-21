@@ -315,13 +315,16 @@ deploy() {
   if [ "$mode" = update ]; then
     cd "$root"
     exec 9<.
+    progress check:busy
     flock -n 9 || { echo "Another operation is running." >&2; exit 1; }
   fi
+  progress check:bootstrap
   bootstrap install
   bundle "${2:-}"
   if [ "$mode" = install ]; then
     node "$tmp/manage.mjs" install "$root" </dev/tty
   else
+    progress check:downgrade
     if [ "$(printf '%s\n' 2.2.0 "$version" | sort -V | head -1)" != 2.2.0 ] &&
       grep -Eq '^(SSL_MODE=(proxy|custom|existing|http)|ACME_PORTS=443)$' .env; then
       echo "This release needs automatic HTTPS on TCP 80. Switch access modes before downgrading." >&2
@@ -348,7 +351,7 @@ action() {
         return ;;
       9)
         echo "Releases: https://github.com/DanialSaebi/VanessaVPNPanel/releases"
-        printf '  Version (e.g. 2.2.0, Enter to cancel): '
+        printf '  Version (e.g. 2.2.1, Enter to cancel): '
         read -r selected || exit 0
         [ -n "$selected" ] || return
         mode=install

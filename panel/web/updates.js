@@ -74,9 +74,7 @@ function updates() {
       {
         running: "Installing v" + r.job.version + "… Sign in again after restart.",
         success: "Installed v" + r.job.version + " successfully.",
-        failed: r.job.events?.length
-          ? "Installation failed. Review the installation log for the last step."
-          : "Installation failed. Check the server journal.",
+        failed: installationFailure(r.job),
       }[r.job.state] || "";
   job.classList.toggle("bad", r.job.state === "failed");
   const older = () => select.value.localeCompare(r.current, "en", { numeric: true }) < 0;
@@ -129,9 +127,12 @@ function updates() {
         action.disabled = true;
         job.textContent = "Installation requested. Sign in again after restart.";
         refresh();
-      } catch {
-        $("releaseError").textContent =
-          "Could not start installation. Check the release and server updater.";
+      } catch (error) {
+        if ($("releaseError"))
+          $("releaseError").textContent =
+            error.name === "TypeError" || error.name === "TimeoutError"
+              ? "Lost contact with the panel. Check the installation log before retrying."
+              : error.message;
       }
     };
   };

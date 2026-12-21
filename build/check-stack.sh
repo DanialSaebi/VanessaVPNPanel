@@ -16,6 +16,14 @@ db.close()
 JS
 docker compose up -d --wait --wait-timeout 90 --pull never panel
 test "$(docker compose ps --format '{{.Name}}' database)" = "VanessaVPNPanel-database"
+# Exercise the packaged disk planner against the migrated database in CI.
+estimate=$(docker compose exec -T database psql -X -U root -d vanessa -Atqc "SELECT pg_total_relation_size('public.users')")
+docker compose exec -T -w /data panel sh -ec '
+  test -s /bundle/update-errors.mjs
+  test "$(HOME=/tmp node /bundle/update-space.mjs /data "$1" - VERSION)" = install
+  if HOME=/tmp VANESSA_PROGRESS=1 node /bundle/update-space.mjs /data 1000000000000000 - VERSION 3>/tmp/space-event 2>/dev/null; then exit 1; fi
+  grep -Eq "^space:[a-z,]+:[0-9]+:[0-9]+$" /tmp/space-event
+' sh "$estimate"
 docker compose exec -T panel node /panel/main.mjs snapshot >snapshot.db
 node --input-type=module <<'JS'
 import {DatabaseSync} from "node:sqlite"

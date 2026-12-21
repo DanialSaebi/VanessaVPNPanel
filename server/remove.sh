@@ -41,7 +41,7 @@ if [ -f "$unit" ] && grep -q 'VanessaVPNPanel release requests' "$unit"; then
   rm -f /etc/systemd/system/vanessa-cert.service /etc/systemd/system/vanessa-cert.timer /usr/local/lib/vanessa/access.mjs /usr/local/lib/vanessa/certificates.mjs /var/lib/vanessa-updates/domains
   rm -f "$unit" /etc/systemd/system/vanessa-update@.service
   systemctl daemon-reload
-  rm -f /usr/local/lib/vanessa/network.mjs /usr/local/lib/vanessa/control.mjs /usr/local/lib/vanessa/menu.sh
+  rm -f /usr/local/lib/vanessa/update-errors.mjs /usr/local/lib/vanessa/network.mjs /usr/local/lib/vanessa/control.mjs /usr/local/lib/vanessa/menu.sh
   rm -f /var/lib/vanessa-updates/lock /var/lib/vanessa-updates/status /var/lib/vanessa-updates/custom-path
 fi
 if [ -f /usr/local/bin/vanessa ] && grep -q '^# VanessaVPNPanel managed command' /usr/local/bin/vanessa; then rm /usr/local/bin/vanessa; fi

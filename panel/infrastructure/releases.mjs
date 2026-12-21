@@ -7,7 +7,11 @@ export function updateJob() {
   try {
     job = JSON.parse(read(control + "status"));
   } catch {}
-  if (job.state === "running" && now() - job.time > 3600) job.state = "failed";
+  if (job.state === "running" && now() - job.time > 3600) {
+    job.state = "failed";
+    job.failure =
+      "The host sent no update progress for an hour. Check the service journal before retrying.";
+  }
   return job;
 }
 

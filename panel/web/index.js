@@ -186,6 +186,7 @@ async function post(path, data = {}, btn) {
         location.reload();
         throw Error("Session expired.");
       }
+      if (path === "install-release") throw Error(installationRejection(res.status));
       if (path === "setup" || path === "setup-link") {
         const { field } = await res.json().catch(() => ({}));
         const error = new Error("Setup could not be saved.");

@@ -25,7 +25,7 @@ export function activity(id, session) {
     try {
       const job = JSON.parse(read(control + name));
       if (job.id === id && now() - job.time < 3600)
-        return { state: job.state, events: job.events, time: job.time };
+        return { state: job.state, events: job.events, time: job.time, failure: job.failure };
     } catch {}
   }
   return null;

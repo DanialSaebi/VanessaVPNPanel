@@ -46,6 +46,32 @@ const stages = {
   reverted: "Previous state restored",
   recovery: "Rollback needs attention",
 };
+function installationFailure(job) {
+  const last = job.events?.at(-1)?.stage;
+  const outcome =
+    last === "reverted"
+      ? " Previous version restored."
+      : ["rollback", "recovery"].includes(last)
+        ? " Rollback incomplete. Check the server journal."
+        : "";
+  const cause =
+    job.failure ||
+    (last && stages[last]
+      ? "Failed at “" + stages[last] + "”. Check the server journal."
+      : "Check the server journal for details.");
+  return "Update failed. " + cause + outcome;
+}
+function installationRejection(status) {
+  return (
+    {
+      409: "The selected release is already installed or no longer in the release list. Refresh the list.",
+      423: "An update is already in progress. Wait for it to finish.",
+      502: "The host updater did not accept the request. Check for another management operation and review the service journal.",
+      503: "The host updater socket is unavailable. Check vanessa-update.socket.",
+      403: "The panel address could not be verified. Open the configured panel URL.",
+    }[status] || "Could not start the update (HTTP " + status + ")."
+  );
+}
 function timeline(kind, job) {
   const events = job.events || [],
     last = events.at(-1)?.stage;
@@ -104,11 +130,13 @@ function progressCard(kind, target) {
           ? target || kind === "install-release"
             ? "Completed. Sign in again."
             : "Completed"
-          : last === "reverted"
-            ? "Failed. Rollback completed."
-            : last === "recovery"
-              ? "Rollback failed. Check the server journal."
-              : "Failed" + (last ? " · " + stages[last] : ""));
+          : kind === "install-release"
+            ? installationFailure(job)
+            : last === "reverted"
+              ? "Failed. Rollback completed."
+              : last === "recovery"
+                ? "Rollback failed. Check the server journal."
+                : "Failed" + (last ? " · " + stages[last] : ""));
     const status = card.querySelector("p");
     if (status.textContent !== message) status.textContent = message;
     const list = card.querySelector("ol"),
@@ -189,7 +217,11 @@ async function operationFetch(path, options, kind, target) {
       const warning = kind === "restore" && response.ok && !(await response.clone().json()).ready;
       draw(
         { ...job, state: response.ok ? "success" : "failed" },
-        warning ? "Data restored. VPN readiness is unconfirmed." : null,
+        kind === "install-release" && !response.ok
+          ? installationRejection(response.status)
+          : warning
+            ? "Data restored. VPN readiness is unconfirmed."
+            : null,
       );
     }
     return response;

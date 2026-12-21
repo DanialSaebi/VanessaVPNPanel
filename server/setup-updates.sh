@@ -8,7 +8,7 @@ if [ "$(pwd -P)" != "$root" ] || [ ! -d /run/systemd/system ]; then
   exit 0
 fi
 install -d -m 755 /usr/local/lib/vanessa
-install -m 600 access.mjs certificates.mjs network.mjs menu.sh control.mjs /usr/local/lib/vanessa/
+install -m 600 update-errors.mjs access.mjs certificates.mjs network.mjs menu.sh control.mjs /usr/local/lib/vanessa/
 install -d -m 700 /var/lib/vanessa-updates
 if [ "$root" = /opt/VanessaVPNPanel ]; then
   rm -f /var/lib/vanessa-updates/custom-path

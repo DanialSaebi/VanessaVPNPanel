@@ -1,9 +1,7 @@
-## VanessaVPNPanel 2.2.0
+## VanessaVPNPanel 2.2.1
 
-- Choose automatic HTTPS on TCP 80 or 443, a local reverse proxy, Certbot, custom PEM files or HTTP in the installer and SSL Manager. No DNS challenge is required.
-- Review certificate expiry, host resources, live VPN throughput and recent admin activity.
-- Manage users with reusable templates, filters, paginated results, session details and bulk actions.
-- Switch between system, light and dark themes. Press Ctrl+K to navigate.
-- Reduce repeated reads and transfers with cached summaries, page-specific live updates and adaptive worker checks.
+- Upgrade directly from 2.1.1 on servers with a small `/tmp`. The update preview uses the installation or backup filesystem.
+- Estimate space per filesystem, including Docker storage, and check again after measuring the database snapshot.
+- Show the failed update step, recognized cause, disk requirements and rollback outcome in live progress and the installation log. Raw command output stays in the server journal.
 
-Take a full ZIP before updating. Existing installations retain their original challenge port. To enable automatic port detection, open SSL Manager and select **Detect ports & apply**. Keep HTTP on loopback behind a private tunnel.
+The disk fix applies when installing 2.2.1. Detailed diagnostics apply to updates started with the new panel and host manager.

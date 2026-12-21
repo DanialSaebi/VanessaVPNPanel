@@ -1,3 +1,4 @@
+import { updateDiagnostic } from "./update-errors.mjs";
 import { access, edgePorts, setAccess, bindings, verifyPair } from "./access.mjs";
 import { identity, existing, chooseChallenges, syncCertificate, reload } from "./certificates.mjs";
 import fs from "node:fs";
@@ -37,19 +38,30 @@ const lock = (fd) =>
 function hostJob(file, version) {
   const id = randomBytes(24).toString("hex"),
     events = [];
-  function report(state, stage) {
+  function report(state, stage, failure) {
     const time = Math.floor(Date.now() / 1000);
     if (stage) events.push({ stage, time });
-    save(file, JSON.stringify({ id, version, events, state, time }));
+    save(file, JSON.stringify({ id, version, events, state, time, failure }));
   }
-  return { id, step: (stage) => report("running", stage), end: report };
+  return {
+    id,
+    step: (stage) => report("running", stage),
+    end: (state, failure) => report(state, undefined, failure),
+  };
 }
 
-// Only structured stage names travel over fd 3. Command output stays in the journal.
-async function install(raw, step) {
+// Keep raw command errors in the journal and publish only classified failures.
+async function install(raw, step, diagnostic) {
   const proc = spawn("/bin/sh", ["/usr/local/lib/vanessa/menu.sh", "--update", "--version", raw], {
-    stdio: ["ignore", "inherit", "inherit", "pipe"],
+    stdio: ["ignore", "inherit", "pipe", "pipe"],
     env: { ...process.env, HOME: "/root", VANESSA_PROGRESS: "1" },
+  });
+  let tail = "";
+  proc.stderr.on("data", (chunk) => {
+    process.stderr.write(chunk);
+    const message = tail + chunk.toString();
+    diagnostic.stderr(message);
+    tail = message.slice(-120);
   });
   const result = once(proc, "close").catch(() => [1]);
   const stages = new Set([
@@ -68,10 +80,12 @@ async function install(raw, step) {
     "recovery",
   ]);
   for await (const line of createInterface({ input: proc.stdio[3] })) {
+    tail = "";
+    diagnostic.marker(line);
     if (stages.has(line)) step(line);
   }
   const [code] = await result;
-  if (code !== 0) throw Error();
+  if (code !== 0) throw Object.assign(Error(), { status: code });
 }
 async function network(raw, socket, job) {
   const fd = fs.openSync(".", "r");
@@ -170,6 +184,7 @@ async function handle() {
   if (!/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(raw) || raw === read("VERSION").trim())
     return socket.destroy();
   const job = hostJob(folder + "status", raw);
+  const diagnostic = updateDiagnostic();
   job.step("release");
   socket.end("accepted:" + job.id);
   await delay(100);
@@ -184,10 +199,11 @@ async function handle() {
     );
     if (item.draft || item.prerelease || item.tag_name !== "v" + raw) throw Error();
     job.step("dependencies");
-    await install(raw, job.step);
+    diagnostic.marker("dependencies");
+    await install(raw, job.step, diagnostic);
     job.end("success");
-  } catch {
-    job.end("failed");
+  } catch (e) {
+    job.end("failed", diagnostic.failure(e.status));
     throw Error();
   }
 }
